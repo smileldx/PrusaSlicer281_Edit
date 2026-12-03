@@ -822,7 +822,15 @@ bool PrintObject::invalidate_state_by_config_options(
             //ldx[line_spacing] add (Fill line spacing) - needed in posPrepareInfill for AdaptiveCubic octree, Lightning generator and bridge anchoring
             || opt_key == "line_spacing"
             //ldx[infill_geo_spacing_mode] add spacing mode invalidation in posPrepareInfill
-            || opt_key == "infill_geo_spacing_mode") {
+            || opt_key == "infill_geo_spacing_mode"
+             //ldx[infill_geo_spacing_mode] add spacing mode invalidation in posPrepareInfill
+            || opt_key == "multi_tool_nozzles" 
+            || opt_key == "multi_tool_spacings" 
+            || opt_key == "multi_tool_flows"
+            || opt_key == "multi_tool_speeds" 
+            || opt_key == "multi_tool_nozzle_diameters" 
+            || opt_key == "multi_tool_material_diameters"
+            ) {
             steps.emplace_back(posPrepareInfill);
         } else if (
                opt_key == "top_fill_pattern"
@@ -831,7 +839,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "fill_angle"
              //ldx[flow] add zhe judge dont know zhe meaning
             || opt_key == "fill_flow"
-            //ldx[flow] add zhe judge dont know zhe meaning
+            //ldx[forced_reversal] add zhe judge dont know zhe meaning
             || opt_key == "forced_reversal"
             || opt_key == "infill_anchor"
             || opt_key == "infill_anchor_max"

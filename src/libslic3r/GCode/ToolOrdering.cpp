@@ -309,11 +309,16 @@ void ToolOrdering::collect_extruders(
             for (const ExtrusionEntity *ee : layerm->fills()) {
                 // fill represents infill extrusions of a single island.
                 const auto *fill = dynamic_cast<const ExtrusionEntityCollection*>(ee);
-                ExtrusionRole role = fill->entities.empty() ? ExtrusionRole::None : fill->entities.front()->role();
-                if (role.is_solid_infill())
-                    has_solid_infill = true;
-                else if (role != ExtrusionRole::None)
-                    has_infill = true;
+                if (fill && fill->custom_extruder_id >= 0) {
+                    layer_tools.extruders.emplace_back(fill->custom_extruder_id + 1);
+                    layer_tools.has_object = true;
+                } else if (fill) {
+                    ExtrusionRole role = fill->entities.empty() ? ExtrusionRole::None : fill->entities.front()->role();
+                    if (role.is_solid_infill())
+                        has_solid_infill = true;
+                    else if (role != ExtrusionRole::None)
+                        has_infill = true;
+                }
 
                 if (m_print_config_ptr) {
                     if (is_overriddable(*fill, layer_tools, *m_print_config_ptr, object, region))

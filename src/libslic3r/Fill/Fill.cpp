@@ -77,10 +77,18 @@ struct SurfaceFillParams
     bool forced_reversal = false;
     // ldx[infill_geo_spacing_mode] 0=Original, 1=StrictFixedSpacing, 2=FixedSpacingDistribute
     int  geo_spacing_mode = 0;
-    // ldx[fill_flow] user-specified volumetric flow  mm³/s; 0 means use automatic Flow calculation
-    float fill_flow = 0.f;
-    // Is bridging used for this fill? Bridging parameters may be used even if this->flow.bridge() is not set.
-    bool 			bridge;
+	// ldx[fill_flow] user-specified volumetric flow  mm³/s; 0 means use automatic Flow calculation
+	float fill_flow = 0.f;
+	// ldx[multi_tool] raw config strings, only populated when pattern == ipMultiMaterialMonotonicLines.
+	// Layer groups separated by ';', per-nozzle values separated by ','.
+	std::string multi_tool_nozzles;
+	std::string multi_tool_speeds;
+	std::string multi_tool_flows;
+	std::string multi_tool_spacings;
+	std::string multi_tool_nozzle_diameters;
+	std::string multi_tool_material_diameters;
+	// Is bridging used for this fill? Bridging parameters may be used even if this->flow.bridge() is not set.
+	bool 			bridge;
     // Non-negative for a bridge.
     float 			bridge_angle = 0.f;
 
@@ -124,6 +132,13 @@ struct SurfaceFillParams
 		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, forced_reversal);
 		RETURN_COMPARE_NON_EQUAL(geo_spacing_mode);
 		RETURN_COMPARE_NON_EQUAL(fill_flow);
+		// ldx[multi_tool] include raw multi-tool strings in ordering so distinct configs are not merged.
+		RETURN_COMPARE_NON_EQUAL(multi_tool_nozzles);
+		RETURN_COMPARE_NON_EQUAL(multi_tool_speeds);
+		RETURN_COMPARE_NON_EQUAL(multi_tool_flows);
+		RETURN_COMPARE_NON_EQUAL(multi_tool_spacings);
+		RETURN_COMPARE_NON_EQUAL(multi_tool_nozzle_diameters);
+		RETURN_COMPARE_NON_EQUAL(multi_tool_material_diameters);
 		RETURN_COMPARE_NON_EQUAL(density);
 //		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, dont_adjust);
 		RETURN_COMPARE_NON_EQUAL(anchor_length);
@@ -146,6 +161,13 @@ struct SurfaceFillParams
 				this->forced_reversal   == rhs.forced_reversal  &&
 				this->geo_spacing_mode  == rhs.geo_spacing_mode &&
 				this->fill_flow         == rhs.fill_flow        &&
+				// ldx[multi_tool] include raw multi-tool strings in equality check.
+				this->multi_tool_nozzles            == rhs.multi_tool_nozzles            &&
+				this->multi_tool_speeds             == rhs.multi_tool_speeds             &&
+				this->multi_tool_flows              == rhs.multi_tool_flows              &&
+				this->multi_tool_spacings           == rhs.multi_tool_spacings           &&
+				this->multi_tool_nozzle_diameters   == rhs.multi_tool_nozzle_diameters   &&
+				this->multi_tool_material_diameters == rhs.multi_tool_material_diameters &&
 				this->bridge   			== rhs.bridge   		&&
 //				this->bridge_angle 		== rhs.bridge_angle		&&
 				this->density   		== rhs.density   		&&
@@ -250,14 +272,30 @@ std::vector<SurfaceFill> group_fills(const Layer &layer)
                     params.forced_reversal = region_config.forced_reversal.value;
                     // ldx[infill_geo_spacing_mode] transfer value
                     params.geo_spacing_mode = static_cast<int>(region_config.infill_geo_spacing_mode.value);
-                    // ldx[fill_flow] transfer user volumetric flow; 0 = auto
-                    params.fill_flow = (region_config.fill_flow.value > 0.f) ? float(region_config.fill_flow.value) : 0.f;
-                } else {
-                    params.line_spacing     = 0.f;
-                    params.forced_reversal  = false;
-                    params.geo_spacing_mode = 0;
-                    params.fill_flow        = 0.f;
-                }
+					// ldx[fill_flow] transfer user volumetric flow; 0 = auto
+					params.fill_flow = (region_config.fill_flow.value > 0.f) ? float(region_config.fill_flow.value) : 0.f;
+				} else {
+					params.line_spacing     = 0.f;
+					params.forced_reversal  = false;
+					params.geo_spacing_mode = 0;
+					params.fill_flow        = 0.f;
+				}
+				// ldx[multi_tool] only parse/carry multi-tool strings for the multi-material monotonic lines pattern.
+				if (params.pattern == ipMultiMaterialMonotonicLines) {
+					params.multi_tool_nozzles            = region_config.multi_tool_nozzles.value;
+					params.multi_tool_speeds              = region_config.multi_tool_speeds.value;
+					params.multi_tool_flows                = region_config.multi_tool_flows.value;
+					params.multi_tool_spacings            = region_config.multi_tool_spacings.value;
+					params.multi_tool_nozzle_diameters    = region_config.multi_tool_nozzle_diameters.value;
+					params.multi_tool_material_diameters  = region_config.multi_tool_material_diameters.value;
+				} else {
+					params.multi_tool_nozzles.clear();
+					params.multi_tool_speeds.clear();
+					params.multi_tool_flows.clear();
+					params.multi_tool_spacings.clear();
+					params.multi_tool_nozzle_diameters.clear();
+					params.multi_tool_material_diameters.clear();
+				}
 		        // Calculate the actual flow we'll be using for this infill.
 		        params.bridge = is_bridge || Fill::use_bridge_flow(params.pattern);
 				params.flow   = params.bridge ?
@@ -577,9 +615,31 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
             f->angle = surface_fill.params.angle;
 		}
 		//ldx[line_spacing] Passing parameters
-        f->line_spacing = surface_fill.params.line_spacing;
-        
-        f->adapt_fill_octree   = (surface_fill.params.pattern == ipSupportCubic) ? support_fill_octree : adaptive_fill_octree;
+		f->line_spacing = surface_fill.params.line_spacing;
+
+		// ldx[multi_tool] For the multi-material monotonic lines pattern, parse the 6 multi_tool_* strings
+		// into per-layer-group tool lists and attach the group selected by (layer_id % num_groups) to the filler.
+		if (surface_fill.params.pattern == ipMultiMaterialMonotonicLines) {
+			auto *fill_mm = dynamic_cast<FillMultiMaterialMonotonicLines *>(f.get());
+			assert(fill_mm != nullptr);
+			if (fill_mm != nullptr) {
+				MultiLayerToolParams multi_layer_tool_params = parse_multi_layer_tool_params(
+					surface_fill.params.multi_tool_nozzles,
+					surface_fill.params.multi_tool_speeds,
+					surface_fill.params.multi_tool_flows,
+					surface_fill.params.multi_tool_spacings,
+					surface_fill.params.multi_tool_nozzle_diameters,
+					surface_fill.params.multi_tool_material_diameters);
+				if (!multi_layer_tool_params.empty()) {
+					size_t group_idx = (f->layer_id != size_t(-1)) ? (f->layer_id % multi_layer_tool_params.size()) : 0;
+					fill_mm->active_tool_params = multi_layer_tool_params[group_idx];
+				} else {
+					fill_mm->active_tool_params.clear();
+				}
+			}
+		}
+
+		f->adapt_fill_octree   = (surface_fill.params.pattern == ipSupportCubic) ? support_fill_octree : adaptive_fill_octree;
         f->print_config        = &this->object()->print()->config();
         f->print_object_config = &this->object()->config();
 
@@ -688,15 +748,53 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
 
                     thick_polylines.clear();
                 } else {
-                    // When prefer_clockwise_movements is true, we have to ensure that extrusion paths will not be reversed during path planning.
-                    extrusion_entities_append_paths(
-                        eec->entities, std::move(polylines),
-						ExtrusionAttributes{
-                            surface_fill.params.extrusion_role,
-							ExtrusionFlow{ flow_mm3_per_mm, float(flow_width), surface_fill.params.flow.height() },
-                            f->is_self_crossing()
-						}, !params.prefer_clockwise_movements);
-                    layerm.m_fills.entities.push_back(eec);
+                    auto *fill_mm = (surface_fill.params.pattern == ipMultiMaterialMonotonicLines) ?
+                        dynamic_cast<FillMultiMaterialMonotonicLines*>(f.get()) : nullptr;
+                    if (fill_mm != nullptr && !fill_mm->tool_polylines.empty()) {
+                        delete eec;
+                        for (size_t t = 0; t < fill_mm->tool_polylines.size(); ++t) {
+                            Polylines &tool_pls = fill_mm->tool_polylines[t];
+                            if (tool_pls.empty())
+                                continue;
+                            const ToolParam &tp = (t < fill_mm->active_tool_params.size()) ? fill_mm->active_tool_params[t] : ToolParam();
+                            ExtrusionEntityCollection *eec_tool = new ExtrusionEntityCollection();
+                            eec_tool->no_sort = true;
+                            // 1-based nozzle input mapped to 0-based extruder ID
+                            eec_tool->custom_extruder_id = (tp.nozzle > 0) ? (tp.nozzle - 1) : 0;
+
+                            double tool_speed = (tp.speed > 0.f) ? double(tp.speed) : layerm.region().config().infill_speed.value;
+                            double tool_flow_mm3_per_mm = flow_mm3_per_mm;
+                            if (tp.flow > 0.f && tool_speed > 0.0) {
+                                tool_flow_mm3_per_mm = double(tp.flow) / tool_speed;
+                            }
+                            float tool_flow_width = (tp.nozzle_diameter > 0.f) ? tp.nozzle_diameter : float(flow_width);
+                            float tool_height = surface_fill.params.flow.height();
+
+                            ExtrusionAttributes attr{
+                                surface_fill.params.extrusion_role,
+                                ExtrusionFlow{ tool_flow_mm3_per_mm, tool_flow_width, tool_height },
+                                f->is_self_crossing()
+                            };
+                            attr.custom_speed = (tp.speed > 0.f) ? tp.speed : 0.f;
+                            attr.material_diameter = (tp.material_diameter > 0.f) ? tp.material_diameter : 0.f;
+
+                            extrusion_entities_append_paths(eec_tool->entities, std::move(tool_pls), attr, false);
+                            if (!eec_tool->empty())
+                                layerm.m_fills.entities.push_back(eec_tool);
+                            else
+                                delete eec_tool;
+                        }
+                    } else {
+                        // When prefer_clockwise_movements is true, we have to ensure that extrusion paths will not be reversed during path planning.
+                        extrusion_entities_append_paths(
+                            eec->entities, std::move(polylines),
+                            ExtrusionAttributes{
+                                surface_fill.params.extrusion_role,
+                                ExtrusionFlow{ flow_mm3_per_mm, float(flow_width), surface_fill.params.flow.height() },
+                                f->is_self_crossing()
+                            }, !params.prefer_clockwise_movements);
+                        layerm.m_fills.entities.push_back(eec);
+                    }
                 }
                 insert_fills_into_islands(*this, uint32_t(surface_fill.region_id), fill_begin, uint32_t(layerm.fills().size()));
 		    }
