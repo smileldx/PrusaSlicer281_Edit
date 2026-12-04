@@ -139,6 +139,7 @@ static const t_config_enum_values s_keys_map_InfillPattern {
     { "rectilinear",        ipRectilinear },
     { "monotonic",          ipMonotonic },
     { "monotoniclines",     ipMonotonicLines },
+    {"multimaterialmonotoniclines", ipMultiMaterialMonotonicLines},
     { "alignedrectilinear", ipAlignedRectilinear },
     { "grid",               ipGrid },
     { "triangles",          ipTriangles },
@@ -1497,6 +1498,62 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(false));
 
+
+    // ldx[multi_tool_nozzles] 
+    def = this->add("multi_tool_nozzles", coString);
+    def->label = L("Multi Tool Nozzles");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the nozzles for multiple tools.");
+    def->sidetext = L("");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+    // ldx[multi_tool_spacings]
+    def = this->add("multi_tool_spacings", coString);
+    def->label = L("Multi Tool Spacings");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the spacings for multiple tools.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+     // ldx[multi_tool_speeds]
+    def = this->add("multi_tool_speeds", coString);
+    def->label = L("Multi Tool Speeds");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the speeds for multiple tools.");
+    def->sidetext = L("mm/s");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+     // ldx[multi_tool_flows]
+    def = this->add("multi_tool_flows", coString);
+    def->label = L("Multi Tool Flows");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the flows for multiple tools.");
+    def->sidetext = L("mm³/s");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+     // ldx[multi_tool_nozzle_diameters]
+    def = this->add("multi_tool_nozzle_diameters", coString);
+    def->label = L("Multi Tool Nozzle Diameters");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the nozzle diameters for multiple tools.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+     // ldx[multi_tool_material_diameters]
+    def = this->add("multi_tool_material_diameters", coString);
+    def->label = L("Multi Tool Material Diameters");
+    // def->category = L("Infill");
+    def->tooltip = L("Specify the material diameters for multiple tools.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString("1"));
+
+
     def = this->add("fill_density", coPercent);
     def->gui_flags = "show_value";
     def->label = L("Fill density");
@@ -1530,14 +1587,14 @@ void PrintConfigDef::init_fff_params()
     def->set_enum<InfillPattern>({
         { "rectilinear",        L("Rectilinear") },
         { "alignedrectilinear", L("Aligned Rectilinear") },
+        { "multimaterialmonotoniclines", L("Multi Material Monotonic Lines")},
         { "grid",               L("Grid") }, 
         { "triangles",          L("Triangles")},
         { "stars",              L("Stars")},
         { "cubic",              L("Cubic")},
         { "line",               L("Line")},
         { "concentric",         L("Concentric")},
-        { "honeycomb",          L("Honeycomb")}
-        ,
+        { "honeycomb",          L("Honeycomb")},
         { "3dhoneycomb",        L("3D Honeycomb")},
         { "gyroid",             L("Gyroid")},
         { "hilbertcurve",       L("Hilbert Curve")},

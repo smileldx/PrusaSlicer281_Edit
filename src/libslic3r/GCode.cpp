@@ -3215,13 +3215,24 @@ std::string GCodeGenerator::_extrude(
     }
 
     // calculate extrusion length per distance unit
-    double e_per_mm = m_writer.extruder()->e_per_mm3() * path_attr.mm3_per_mm;
+    double e_per_mm;
+    if (path_attr.material_diameter > 0.f) {
+        double r = 0.5 * path_attr.material_diameter;
+        double filament_crossection = (double)M_PI * r * r;
+        e_per_mm = (filament_crossection > 0.0) ? (path_attr.mm3_per_mm / filament_crossection) : 0.0;
+    } else {
+        e_per_mm = m_writer.extruder()->e_per_mm3() * path_attr.mm3_per_mm;
+    }
     if (m_writer.extrusion_axis().empty())
         // gcfNoExtrusion
         e_per_mm = 0;
 
     // set speed
-    if (speed == -1) {
+    ExtrusionProcessor::OverhangSpeeds dynamic_print_and_fan_speeds = {-1.f, -1.f};
+    if (path_attr.custom_speed > 0.f) {
+        speed = path_attr.custom_speed;
+    } else {
+        if (speed == -1) {
         if (path_attr.role == ExtrusionRole::Perimeter) {
             speed = m_config.get_abs_value("perimeter_speed");
         } else if (path_attr.role == ExtrusionRole::ExternalPerimeter) {
@@ -3250,7 +3261,6 @@ std::string GCodeGenerator::_extrude(
     else if (this->object_layer_over_raft())
         speed = m_config.get_abs_value("first_layer_speed_over_raft", speed);
 
-    ExtrusionProcessor::OverhangSpeeds dynamic_print_and_fan_speeds = {-1.f, -1.f};
     if (path_attr.overhang_attributes.has_value()) {
         double external_perimeter_reference_speed = m_config.get_abs_value("external_perimeter_speed");
         if (external_perimeter_reference_speed == 0) {
@@ -3269,6 +3279,7 @@ std::string GCodeGenerator::_extrude(
 
     // cap speed with max_volumetric_speed anyway (even if user is not using autospeed)
     speed = cap_speed(speed, m_config, m_writer.extruder()->id(), path_attr);
+    }
 
     double F = speed * 60;  // convert mm/sec to mm/min
 
@@ -3314,7 +3325,11 @@ std::string GCodeGenerator::_extrude(
     }
 
     std::string cooling_marker_setspeed_comments;
-    if (m_enable_cooling_markers) {
+    if (path_attr.custom_speed > 0.f) {
+        // ldx[multi_tool] For user-specified custom speeds, do not use ;_EXTRUDE_SET_SPEED cooling marker
+        // so that PressureEqualizer / post-processors won't strip or modify the explicit feedrate.
+        cooling_marker_setspeed_comments = "";
+    } else if (m_enable_cooling_markers) {
         if (path_attr.role.is_bridge() && emit_modifiers.emit_bridge_fan_start) {
             gcode += ";_BRIDGE_FAN_START\n";
         } else if (!path_attr.role.is_bridge()) {
@@ -3327,7 +3342,7 @@ std::string GCodeGenerator::_extrude(
     }
 
     // F is mm per minute.
-    gcode += m_writer.set_speed(F, "", cooling_marker_setspeed_comments);
+    gcode += m_writer.set_speed(F, (path_attr.custom_speed > 0.f) ? "multi_tool_speed" : "", cooling_marker_setspeed_comments);
 
     if (dynamic_print_and_fan_speeds.fan_speed >= 0) {
         const int fan_speed = int(dynamic_print_and_fan_speeds.fan_speed);

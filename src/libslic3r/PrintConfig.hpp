@@ -118,7 +118,19 @@ enum class FuzzySkinType {
 };
 
 enum InfillPattern : int {
-    ipRectilinear, ipMonotonic, ipMonotonicLines, ipAlignedRectilinear, ipGrid, ipTriangles, ipStars, ipCubic, ipLine, ipConcentric, ipHoneycomb, ip3DHoneycomb,
+    ipRectilinear,
+    ipMonotonic,
+    ipMonotonicLines,
+    ipAlignedRectilinear,
+    ipMultiMaterialMonotonicLines,
+    ipGrid,
+    ipTriangles,
+    ipStars,
+    ipCubic,
+    ipLine,
+    ipConcentric,
+    ipHoneycomb,
+    ip3DHoneycomb,
     ipGyroid, ipHilbertCurve, ipArchimedeanChords, ipOctagramSpiral, ipAdaptiveCubic, ipSupportCubic, ipSupportBase,
     ipLightning,
     ipEnsuring,
@@ -715,6 +727,18 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,                fill_flow))
     // ldx[fill_flow] add  zhe definition of zhe data type for forced_reversal
     ((ConfigOptionBool,                 forced_reversal))
+    // ldx[multi_tool_nozzles] add  zhe definition of zhe data type for multi_tool_nozzles
+    ((ConfigOptionString, multi_tool_nozzles))
+    // ldx[multi_tool_spacings] add  zhe definition of zhe data type for multi_tool_spacings
+    ((ConfigOptionString, multi_tool_spacings))
+    // ldx[multi_tool_speeds] add  zhe definition of zhe data type for multi_tool_speeds
+    ((ConfigOptionString, multi_tool_speeds))
+    // ldx[multi_tool_flows] add  zhe definition of zhe data type for multi_tool_flows
+    ((ConfigOptionString, multi_tool_flows))
+    // ldx[multi_tool_nozzle_diameters] add  zhe definition of zhe data type for multi_tool_nozzle_diameters
+    ((ConfigOptionString, multi_tool_nozzle_diameters))
+    // ldx[multi_tool_material_diameters] add  zhe definition of zhe data type for multi_tool_material_diameters
+    ((ConfigOptionString, multi_tool_material_diameters))
     ((ConfigOptionPercent,              fill_density))
     ((ConfigOptionEnum<InfillPattern>,  fill_pattern))
     ((ConfigOptionEnum<FuzzySkinType>,  fuzzy_skin))

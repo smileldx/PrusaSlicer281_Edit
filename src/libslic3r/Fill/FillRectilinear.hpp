@@ -14,6 +14,8 @@
 #include <stddef.h>
 #include <initializer_list>
 #include <cstddef>
+#include <string>
+#include <vector>
 
 #include "libslic3r/libslic3r.h"
 #include "FillBase.hpp"
@@ -28,6 +30,34 @@ namespace Slic3r {
 
 class PrintRegionConfig;
 class Surface;
+
+// ldx[multi_tool] Describes a single nozzle/tool entry used when cycling through multiple
+// extruders within one FillMultiMaterialMonotonicLines layer group.
+struct ToolParam
+{
+    int   nozzle             = 0;
+    float speed              = 0.f;
+    float flow               = 0.f;
+    float spacing            = 0.f;
+    float nozzle_diameter    = 0.f;
+    float material_diameter  = 0.f;
+};
+// ldx[multi_tool] One layer's set of tool entries (parsed from the ',' separated tokens).
+using ToolParams = std::vector<ToolParam>;
+// ldx[multi_tool] All layer groups (parsed from the ';' separated tokens); cycled via layer_id % size().
+using MultiLayerToolParams = std::vector<ToolParams>;
+
+// ldx[multi_tool] Parses the six multi_tool_* strings (layer groups separated by ';', per-nozzle values
+// separated by ',') into a MultiLayerToolParams structure. Strings with fewer layer groups than others
+// are reused cyclically for the missing groups; strings with fewer per-nozzle values than the "nozzles"
+// column reuse the last available value.
+MultiLayerToolParams parse_multi_layer_tool_params(
+    const std::string &nozzles,
+    const std::string &speeds,
+    const std::string &flows,
+    const std::string &spacings,
+    const std::string &nozzle_diameters,
+    const std::string &material_diameters);
 
 class FillRectilinear : public Fill
 {
@@ -80,6 +110,22 @@ public:
     ~FillMonotonicLines() override = default;
     Polylines fill_surface(const Surface *surface, const FillParams &params, bool forcereversal = false) override;
     bool no_sort() const override { return true; }
+};
+class FillMultiMaterialMonotonicLines : public FillRectilinear
+{
+    public:
+    Fill* clone() const override { return new FillMultiMaterialMonotonicLines(*this); }
+    ~FillMultiMaterialMonotonicLines() override = default;
+    Polylines fill_surface(const Surface *surface, const FillParams &params, bool forcereversal = false) override;
+    bool no_sort() const override { return true; }
+
+    // ldx[multi_tool] Resolved tool list for the current layer (selected by layer_id % MultiLayerToolParams.size()
+    // in Layer::make_fills()), used to cyclically assign per-line nozzle/flow/spacing when generating fill lines.
+    ToolParams active_tool_params;
+
+    // ldx[multi_tool] Polylines grouped by tool index (corresponding to active_tool_params).
+    // Populated during fill_surface() so that Layer::make_fills() can emit per-tool ExtrusionEntityCollections.
+    std::vector<Polylines> tool_polylines;
 };
 
 class FillGrid : public FillRectilinear
