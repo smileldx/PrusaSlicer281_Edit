@@ -1507,20 +1507,6 @@ void TabPrint::build()
         optgroup->append_single_option_line("forced_reversal", category_path + "forced-reversal");
         // ldx[infill_geo_spacing_mode] add spacing mode selector
         optgroup->append_single_option_line("infill_geo_spacing_mode", category_path + "infill-geo-spacing-mode");
-        //ldx[multi_tool_nozzles]
-        optgroup->append_single_option_line("multi_tool_nozzles", category_path + "multi-tool-nozzles");
-        //ldx[multi_tool_speeds]
-        optgroup->append_single_option_line("multi_tool_speeds", category_path + "multi-tool-speeds");
-        //ldx[multi_tool_flows]
-        optgroup->append_single_option_line("multi_tool_flows", category_path + "multi-tool-flows");
-        // ldx[multi_tool_spacings]
-        optgroup->append_single_option_line("multi_tool_spacings", category_path + "multi-tool-spacings");
-        // ldx[multi_tool_nozzle_diameters]
-        optgroup->append_single_option_line("multi_tool_nozzle_diameters", category_path + "multi-tool-nozzle-diameters");
-        // ldx[multi_tool_material_diameters]
-        optgroup->append_single_option_line("multi_tool_material_diameters", category_path + "multi-tool-material-diameters");
-
-
         optgroup->append_single_option_line("solid_infill_below_area", category_path + "solid-infill-threshold-area");
         optgroup->append_single_option_line("bridge_angle");
         optgroup->append_single_option_line("only_retract_when_crossing_perimeters");

@@ -27,9 +27,6 @@ int get_extruder_id(
     const PrintRegion &region,
     const std::size_t instance_id
 ) {
-    if (eec.custom_extruder_id >= 0)
-        return eec.custom_extruder_id;
-
     if (is_overriden(eec, layer_tools, instance_id)) {
         return layer_tools.wiping_extrusions().get_extruder_override(&eec, instance_id);
     }
@@ -87,7 +84,7 @@ ExtrusionEntitiesPtr extract_infill_extrusions(
                 continue;
             }
 
-            if (eec->custom_extruder_id >= 0 || eec->can_reverse()) {
+            if (eec->can_reverse()) {
                 // Flatten the infill collection for better path planning.
                 for (auto *ee : eec->entities) {
                     result.emplace_back(ee);

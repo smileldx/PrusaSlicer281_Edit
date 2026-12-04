@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 #include <cstdlib>
-#include <sstream>
 
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/ExPolygon.hpp"
@@ -1002,219 +1001,6 @@ static std::vector<SegmentedIntersectionLine> slice_region_by_vertical_lines(con
         throw;
     }
 #endif //INFILL_DEBUG_OUTPUT
-
-    return segs;
-}
-/// <summary>
-/// ldx[multi_tool] Slices poly_with_offset by vertical lines with cyclic multi-tool spacings.
-/// Uses identical geometric intersection and topological classification logic as slice_region_by_vertical_lines().
-/// </summary>
-static std::vector<SegmentedIntersectionLine> slice_region_by_vertical_lines_for_multi_tool(
-    const ExPolygonWithOffset &poly_with_offset,
-    coord_t x0,
-    coord_t x_max,
-    const ToolParams &tool_params)
-{
-    if (tool_params.empty() || x0 > x_max)
-        return {};
-
-    // Allocate storage for vertical lines with cyclic multi-tool spacings
-    std::vector<SegmentedIntersectionLine> segs;
-    coord_t cur_x = x0;
-    size_t tool_idx = 0;
-    while (cur_x <= x_max) {
-        SegmentedIntersectionLine sil;
-        sil.idx = segs.size();
-        sil.pos = cur_x;
-        segs.push_back(sil);
-
-        coord_t sp = coord_t(scale_(tool_params[tool_idx % tool_params.size()].spacing));
-        if (sp <= 0)
-            sp = coord_t(scale_(0.4));
-        cur_x += sp;
-        ++tool_idx;
-    }
-
-    if (segs.empty())
-        return {};
-
-    // For each contour
-    for (size_t iContour = 0; iContour < poly_with_offset.n_contours; ++ iContour) {
-        const Points &contour = poly_with_offset.contour(iContour).points;
-        if (contour.size() < 2)
-            continue;
-        // For each segment
-        for (size_t iSegment = 0; iSegment < contour.size(); ++ iSegment) {
-            size_t iPrev = ((iSegment == 0) ? contour.size() : iSegment) - 1;
-            const Point &p1 = contour[iPrev];
-            const Point &p2 = contour[iSegment];
-            // Which of the vertical lines is intersected by this segment?
-            coord_t l = p1(0);
-            coord_t r = p2(0);
-            if (l > r)
-                std::swap(l, r);
-            if (r < segs.front().pos || l > segs.back().pos)
-                continue;
-
-            // il, ir are the left / right indices of vertical lines intersecting a segment
-            auto it_l = std::lower_bound(segs.begin(), segs.end(), l, [](const SegmentedIntersectionLine &sil, coord_t val) {
-                return sil.pos < val;
-            });
-            auto it_r = std::upper_bound(segs.begin(), segs.end(), r, [](coord_t val, const SegmentedIntersectionLine &sil) {
-                return val < sil.pos;
-            });
-
-            int il = int(it_l - segs.begin());
-            int ir = int(it_r - segs.begin()) - 1;
-            if (il > ir || il < 0 || ir >= int(segs.size()))
-                continue;
-
-            assert(il >= 0 && size_t(il) < segs.size());
-            assert(ir >= 0 && size_t(ir) < segs.size());
-            for (int i = il; i <= ir; ++ i) {
-                coord_t this_x = segs[i].pos;
-                SegmentIntersection is;
-                is.iContour = iContour;
-                is.iSegment = iSegment;
-                assert(l <= this_x);
-                assert(r >= this_x);
-                // Calculate the intersection position in y axis. x is known.
-                if (p1.x() == this_x) {
-                    if (p2.x() == this_x) {
-                        // Ignore strictly vertical segments.
-                        continue;
-                    }
-                    const Point &p0 = prev_value_modulo(iPrev, contour);
-                    if (int64_t(p0.x() - p1.x()) * int64_t(p2.x() - p1.x()) > 0) {
-                        // Ignore points of a contour touching the infill line from one side.
-                        continue;
-                    }
-                    is.pos_p = p1.y();
-                    is.pos_q = 1;
-                } else if (p2.x() == this_x) {
-                    const Point &p3 = next_value_modulo(iSegment, contour);
-                    if (int64_t(p3.x() - p2.x()) * int64_t(p1.x() - p2.x()) > 0) {
-                        // Ignore points of a contour touching the infill line from one side.
-                        continue;
-                    }
-                    is.pos_p = p2.y();
-                    is.pos_q = 1;
-                } else {
-                    // First calculate the intersection parameter 't' as a rational number with non negative denominator.
-                    if (p2.x() > p1.x()) {
-                        is.pos_p = this_x - p1.x();
-                        is.pos_q = p2.x() - p1.x();
-                    } else {
-                        is.pos_p = p1.x() - this_x;
-                        is.pos_q = p1.x() - p2.x();
-                    }
-                    assert(is.pos_q > 1);
-                    assert(is.pos_p > 0 && is.pos_p < is.pos_q);
-                    // Make an intersection point from the 't'.
-                    is.pos_p *= int64_t(p2.y() - p1.y());
-                    is.pos_p += p1.y() * int64_t(is.pos_q);
-                }
-                // +-1 to take rounding into account.
-                assert(is.pos() + 1 >= std::min(p1.y(), p2.y()));
-                assert(is.pos() <= std::max(p1.y(), p2.y()) + 1);
-                segs[i].intersections.push_back(is);
-            }
-        }
-    }
-
-    // Sort the intersections along their segments, specify the intersection types.
-    for (size_t i_seg = 0; i_seg < segs.size(); ++ i_seg) {
-        SegmentedIntersectionLine &sil = segs[i_seg];
-        // Sort the intersection points using exact rational arithmetic.
-        std::sort(sil.intersections.begin(), sil.intersections.end());
-        // Assign the intersection types, remove duplicate or overlapping intersection points.
-        size_t j = 0;
-        for (size_t i = 0; i < sil.intersections.size(); ++ i) {
-            SegmentIntersection       &is       = sil.intersections[i];
-            const size_t               iContour = is.iContour;
-            const Points              &contour  = poly_with_offset.contour(iContour).points;
-            const size_t               iSegment = is.iSegment;
-            const size_t               iPrev    = prev_idx_modulo(iSegment, contour);
-            const coord_t              dir      = contour[iSegment].x() - contour[iPrev].x();
-            const bool                 low      = dir > 0;
-            is.type = poly_with_offset.is_contour_outer(iContour) ?
-                (low ? SegmentIntersection::OUTER_LOW : SegmentIntersection::OUTER_HIGH) :
-                (low ? SegmentIntersection::INNER_LOW : SegmentIntersection::INNER_HIGH);
-            bool take_next = true;
-            if (j > 0) {
-                SegmentIntersection &is2 = sil.intersections[j - 1];
-                if (iContour == is2.iContour && is.pos_q == 1 && is2.pos_q == 1) {
-                    if (is.pos_p == is2.pos_p) {
-                        assert(iSegment == prev_idx_modulo(is2.iSegment, contour) || is2.iSegment == iPrev);
-                        assert(is.type == is2.type);
-                        take_next = false;
-                    } else if (is.type == is2.type) {
-                        if (low) {
-                            // Remove the second intersection point, keep the first intersection point.
-                        } else {
-                            // Remove the first intersection point, keep the second intersection point.
-                            sil.intersections[j-1] = sil.intersections[i];
-                        }
-                        take_next = false;
-                    }
-                }
-            }
-            if (take_next) {
-                if (j < i)
-                    sil.intersections[j] = sil.intersections[i];
-                ++ j;
-            }
-        }
-        if (j < sil.intersections.size())
-            sil.intersections.erase(sil.intersections.begin() + j, sil.intersections.end());
-    }
-
-    // Verify the segments. If something is wrong, give up.
-    bool valid = true;
-    for (size_t i_seg = 0; i_seg < segs.size(); ++ i_seg) {
-        SegmentedIntersectionLine &sil = segs[i_seg];
-        if ((sil.intersections.size() & 1) != 0) {
-            valid = false;
-            break;
-        }
-        for (size_t i = 0; i < sil.intersections.size();) {
-            if (sil.intersections[i].type != SegmentIntersection::OUTER_LOW) {
-                valid = false;
-                break;
-            }
-            size_t j = i + 1;
-            if (j >= sil.intersections.size()) {
-                valid = false;
-                break;
-            }
-            if (sil.intersections[j].type != SegmentIntersection::INNER_LOW && sil.intersections[j].type != SegmentIntersection::OUTER_HIGH) {
-                valid = false;
-                break;
-            }
-            for (; j < sil.intersections.size() && sil.intersections[j].is_inner(); ++ j) ;
-            if (j >= sil.intersections.size()) {
-                valid = false;
-                break;
-            }
-            if ((j & 1) != 1) {
-                valid = false;
-                break;
-            }
-            if (sil.intersections[j].type != SegmentIntersection::OUTER_HIGH) {
-                valid = false;
-                break;
-            }
-            if (i + 1 != j && sil.intersections[j - 1].type != SegmentIntersection::INNER_HIGH) {
-                valid = false;
-                break;
-            }
-            i = j + 1;
-        }
-        if (!valid)
-            break;
-    }
-    if (!valid)
-        throw InfillFailedException();
 
     return segs;
 }
@@ -3084,13 +2870,11 @@ bool FillRectilinear::fill_surface_by_lines(const Surface *surface, const FillPa
     BoundingBox bounding_box_src = poly_with_offset.bounding_box_src();
     BoundingBox bounding_box     = this->has_consistent_pattern() ? this->extended_object_bounding_box() : bounding_box_src;
 
-
     // define flow spacing according to requested density
     // ldx[infill_geo_spacing_mode]
     // 0: Original mode
     // 1: StrictFixedSpacing - exact line_spacing, no adjustment, tail gap left blank
-    // 2: FixedSpacingDistribute - adjusts line_spacing using _adjust_solid_spacing to evenly
-    // distribute across width
+    // 2: FixedSpacingDistribute - adjusts line_spacing using _adjust_solid_spacing to evenly distribute across width
     if (params.geo_spacing_mode == 2) {
         line_spacing = this->_adjust_solid_spacing(bounding_box_src.size().x(), line_spacing);
         this->spacing = unscale<double>(line_spacing);
@@ -3102,20 +2886,20 @@ bool FillRectilinear::fill_surface_by_lines(const Surface *surface, const FillPa
     } else {
         // extend bounding box so that our pattern will be aligned with other layers
         // Transform the reference point to the rotated coordinate system.
-        Point refpt = rotate_vector.second.rotated(-rotate_vector.first);
+        Point refpt = rotate_vector.second.rotated(- rotate_vector.first);
         // align_to_grid will not work correctly with positive pattern_shift.
         coord_t pattern_shift_scaled = coord_t(scale_(pattern_shift)) % line_spacing;
-        refpt.x() -= (pattern_shift_scaled >= 0) ? pattern_shift_scaled :
-                                                   (line_spacing + pattern_shift_scaled);
-        bounding_box.merge(
-            align_to_grid(bounding_box.min, Point(line_spacing, line_spacing), refpt)
-        );
+        refpt.x() -= (pattern_shift_scaled >= 0) ? pattern_shift_scaled : (line_spacing + pattern_shift_scaled);
+        bounding_box.merge(align_to_grid(
+            bounding_box.min, 
+            Point(line_spacing, line_spacing), 
+            refpt));
     }
 
     // Intersect a set of euqally spaced vertical lines wiht expolygon.
     // n_vlines = ceil(bbox_width / line_spacing)
     size_t  n_vlines = (bounding_box.max(0) - bounding_box.min(0) + line_spacing - 1) / line_spacing;
-    coord_t x0       = bounding_box.min(0);
+	coord_t x0 = bounding_box.min(0);
 	if (params.geo_spacing_mode == 0 && params.full_infill())
 		x0 += (line_spacing + coord_t(SCALED_EPSILON)) / 2;
 
@@ -3216,117 +3000,6 @@ bool FillRectilinear::fill_surface_by_lines(const Surface *surface, const FillPa
 #endif /* SLIC3R_DEBUG */
 
     return true;
-}
-
-// ldx[multi_tool] Splits a string by a delimiter into trimmed, non-empty tokens.
-// Supports both ASCII and UTF-8 Chinese full-width delimiters (';' and '；', ',' and '，').
-static std::vector<std::string> split_trim(const std::string &input, char delim)
-{
-    std::vector<std::string> out;
-    auto is_delim = [delim](const char *p, size_t &skip) -> bool {
-        skip = 1;
-        if (*p == delim)
-            return true;
-        // Check for Chinese full-width semicolon (U+FF1B: EF BC 9B)
-        if (delim == ';' && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBC && (unsigned char)p[2] == 0x9B) {
-            skip = 3;
-            return true;
-        }
-        // Check for Chinese full-width comma (U+FF0C: EF BC 8C)
-        if (delim == ',' && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBC && (unsigned char)p[2] == 0x8C) {
-            skip = 3;
-            return true;
-        }
-        return false;
-    };
-
-    auto trim_push = [&out](const std::string &s) {
-        size_t b = 0;
-        while (b < s.size() && (s[b] == ' ' || s[b] == '\t' || s[b] == '\r' || s[b] == '\n'))
-            ++b;
-        size_t e = s.size();
-        while (e > b && (s[e - 1] == ' ' || s[e - 1] == '\t' || s[e - 1] == '\r' || s[e - 1] == '\n'))
-            --e;
-        if (b < e)
-            out.emplace_back(s.substr(b, e - b));
-    };
-
-    const char *p = input.c_str();
-    const char *start = p;
-    while (*p) {
-        size_t skip = 1;
-        if (is_delim(p, skip)) {
-            trim_push(std::string(start, p));
-            p += skip;
-            start = p;
-        } else {
-            ++p;
-        }
-    }
-    trim_push(std::string(start, p));
-    return out;
-}
-
-// ldx[multi_tool] Parses the six multi_tool_* strings into a MultiLayerToolParams structure.
-// Layer groups are separated by ';'; per-nozzle values within a group are separated by ','.
-// Shorter columns are padded by repeating their last available value / layer group.
-MultiLayerToolParams parse_multi_layer_tool_params(
-    const std::string &nozzles,
-    const std::string &speeds,
-    const std::string &flows,
-    const std::string &spacings,
-    const std::string &nozzle_diameters,
-    const std::string &material_diameters)
-{
-    std::vector<std::string> nozzle_groups   = split_trim(nozzles, ';');
-    std::vector<std::string> speed_groups     = split_trim(speeds, ';');
-    std::vector<std::string> flow_groups      = split_trim(flows, ';');
-    std::vector<std::string> spacing_groups   = split_trim(spacings, ';');
-    std::vector<std::string> nozdia_groups    = split_trim(nozzle_diameters, ';');
-    std::vector<std::string> matdia_groups    = split_trim(material_diameters, ';');
-
-    size_t num_groups = nozzle_groups.size();
-    if (num_groups == 0)
-        return MultiLayerToolParams();
-
-    auto group_at = [](const std::vector<std::string> &groups, size_t idx) -> std::string {
-        if (groups.empty())
-            return std::string();
-        return groups[idx % groups.size()];
-    };
-
-    MultiLayerToolParams result;
-    result.reserve(num_groups);
-    for (size_t g = 0; g < num_groups; ++g) {
-        std::vector<std::string> nozzle_vals = split_trim(group_at(nozzle_groups, g), ',');
-        std::vector<std::string> speed_vals   = split_trim(group_at(speed_groups, g), ',');
-        std::vector<std::string> flow_vals    = split_trim(group_at(flow_groups, g), ',');
-        std::vector<std::string> spacing_vals = split_trim(group_at(spacing_groups, g), ',');
-        std::vector<std::string> nozdia_vals  = split_trim(group_at(nozdia_groups, g), ',');
-        std::vector<std::string> matdia_vals  = split_trim(group_at(matdia_groups, g), ',');
-
-        auto val_at = [](const std::vector<std::string> &vals, size_t idx, float def) -> float {
-            if (vals.empty())
-                return def;
-            const std::string &s = vals[idx < vals.size() ? idx : vals.size() - 1];
-            try { return std::stof(s); } catch (const std::exception &) { return def; }
-        };
-
-        ToolParams tool_params;
-        tool_params.reserve(nozzle_vals.size());
-        for (size_t i = 0; i < nozzle_vals.size(); ++i) {
-            ToolParam tp;
-            try { tp.nozzle = std::stoi(nozzle_vals[i]); } catch (const std::exception &) { tp.nozzle = 0; }
-            tp.speed             = val_at(speed_vals, i, 0.f);
-            tp.flow              = val_at(flow_vals, i, 0.f);
-            tp.spacing           = val_at(spacing_vals, i, 0.f);
-            tp.nozzle_diameter   = val_at(nozdia_vals, i, 0.f);
-            tp.material_diameter = val_at(matdia_vals, i, 0.f);
-            tool_params.push_back(tp);
-        }
-        result.push_back(std::move(tool_params));
-    }
-    return result;
 }
 
 void make_fill_lines(const ExPolygonWithOffset &poly_with_offset, Point refpt, double angle, coord_t x_margin, coord_t line_spacing, coord_t pattern_shift, Polylines &fill_lines)
@@ -3440,92 +3113,6 @@ Polylines FillMonotonicLines::fill_surface(const Surface *surface, const FillPar
     Polylines polylines_out;
     if (! fill_surface_by_lines(surface, params2, 0.f, 0.f, polylines_out))
         BOOST_LOG_TRIVIAL(error) << "FillMonotonicLines::fill_surface() failed to fill a region.";
-    return polylines_out;
-}
-
-Polylines FillMultiMaterialMonotonicLines::fill_surface(const Surface *surface, const FillParams &params, bool forcereversal)
-{
-    this->tool_polylines.clear();
-
-    if (this->active_tool_params.empty()) {
-        // Fall back to standard monotonic lines fill if no multi-tool params configured
-        FillParams params2 = params;
-        params2.monotonic = true;
-        params2.anchor_length_max = 0.0f;
-        Polylines polylines_out;
-        if (!fill_surface_by_lines(surface, params2, 0.f, 0.f, polylines_out))
-            BOOST_LOG_TRIVIAL(error) << "FillMultiMaterialMonotonicLines::fill_surface() failed to fill a region.";
-        return polylines_out;
-    }
-
-    // Prepare rotated coordinates for vertical slicing
-    std::pair<float, Point> rotate_vector = this->_infill_direction(surface);
-
-    float inner_offset, outer_offset;
-    if (this->line_spacing > 0.f && params.geo_spacing_mode != 0) {
-        inner_offset = 0.f;
-        outer_offset = -float(scale_(0.0001));
-    } else {
-        const float INFILL_OVERLAP_OVER_SPACING = 0.45f;
-        inner_offset = float(scale_(this->overlap - (0.5 - INFILL_OVERLAP_OVER_SPACING) * this->spacing));
-        outer_offset = float(scale_(this->overlap - 0.5f * this->spacing));
-    }
-
-    ExPolygonWithOffset poly_with_offset(
-        surface->expolygon,
-        - rotate_vector.first,
-        inner_offset,
-        outer_offset);
-    if (poly_with_offset.n_contours_inner == 0)
-        return {};
-
-    BoundingBox bounding_box_src = poly_with_offset.bounding_box_src();
-    coord_t x0    = bounding_box_src.min(0);
-    coord_t x_max = bounding_box_src.max(0);
-
-    std::vector<SegmentedIntersectionLine> segs =
-        slice_region_by_vertical_lines_for_multi_tool(poly_with_offset, x0, x_max, this->active_tool_params);
-
-    const size_t num_tools = this->active_tool_params.size();
-    if (num_tools == 0 || segs.empty()) {
-        this->tool_polylines.clear();
-        return {};
-    }
-    this->tool_polylines.assign(num_tools, Polylines());
-
-    // Alternate direction for consecutive fill lines of each tool
-    std::vector<bool> tool_dir(num_tools, false);
-
-    for (size_t i_seg = 0; i_seg < segs.size(); ++ i_seg) {
-        const SegmentedIntersectionLine &sil = segs[i_seg];
-        size_t tool_idx = i_seg % num_tools;
-        for (size_t i = 0; i < sil.intersections.size();) {
-            size_t j = i + 1;
-            for (; j < sil.intersections.size() && sil.intersections[j].is_inner(); ++ j) ;
-            if (j < sil.intersections.size() &&
-                sil.intersections[i].type == SegmentIntersection::OUTER_LOW &&
-                sil.intersections[j].type == SegmentIntersection::OUTER_HIGH) {
-                Point p_low(sil.pos, sil.intersections[i].pos());
-                Point p_high(sil.pos, sil.intersections[j].pos());
-                if (tool_dir[tool_idx])
-                    std::swap(p_low, p_high);
-                tool_dir[tool_idx] = !tool_dir[tool_idx];
-                this->tool_polylines[tool_idx].emplace_back(Polyline{ p_low, p_high });
-            }
-            i = j + 1;
-        }
-    }
-
-    // Rotate polylines back to original coordinate system
-    Polylines polylines_out;
-    for (Polylines &pls : this->tool_polylines) {
-        for (Polyline &pl : pls) {
-            pl.rotate(rotate_vector.first);
-            pl.remove_duplicate_points();
-        }
-        polylines_out.insert(polylines_out.end(), pls.begin(), pls.end());
-    }
-
     return polylines_out;
 }
 

@@ -49,18 +49,15 @@ public:
 
     ExtrusionEntitiesPtr entities;     // we own these entities
     bool no_sort;
-    // ldx[multi_tool] -1 means default region extruder, >= 0 indicates a specific extruder_id (0-based)
-    int custom_extruder_id = -1;
-    ExtrusionEntityCollection(): no_sort(false), custom_extruder_id(-1) {}
-    ExtrusionEntityCollection(const ExtrusionEntityCollection &other) : no_sort(other.no_sort), custom_extruder_id(other.custom_extruder_id) { this->append(other.entities); }
-    ExtrusionEntityCollection(ExtrusionEntityCollection &&other) : entities(std::move(other.entities)), no_sort(other.no_sort), custom_extruder_id(other.custom_extruder_id) {}
+    ExtrusionEntityCollection(): no_sort(false) {}
+    ExtrusionEntityCollection(const ExtrusionEntityCollection &other) : no_sort(other.no_sort) { this->append(other.entities); }
+    ExtrusionEntityCollection(ExtrusionEntityCollection &&other) : entities(std::move(other.entities)), no_sort(other.no_sort) {}
     explicit ExtrusionEntityCollection(const ExtrusionPaths &paths);
     ExtrusionEntityCollection& operator=(const ExtrusionEntityCollection &other);
     ExtrusionEntityCollection& operator=(ExtrusionEntityCollection &&other) {
         this->clear();
         this->entities = std::move(other.entities);
         this->no_sort  = other.no_sort;
-        this->custom_extruder_id = other.custom_extruder_id;
         return *this;
     }
     ~ExtrusionEntityCollection() override { clear(); }

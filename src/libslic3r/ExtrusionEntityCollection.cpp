@@ -30,7 +30,7 @@ void filter_by_extrusion_role_in_place(ExtrusionEntitiesPtr &extrusion_entities,
 #endif
 
 ExtrusionEntityCollection::ExtrusionEntityCollection(const ExtrusionPaths &paths)
-    : no_sort(false), custom_extruder_id(-1)
+    : no_sort(false)
 {
     this->append(paths);
 }
@@ -41,7 +41,6 @@ ExtrusionEntityCollection& ExtrusionEntityCollection::operator=(const ExtrusionE
     for (size_t i = 0; i < this->entities.size(); ++i)
         this->entities[i] = this->entities[i]->clone();
     this->no_sort       = other.no_sort;
-    this->custom_extruder_id = other.custom_extruder_id;
     return *this;
 }
 
@@ -49,7 +48,6 @@ void ExtrusionEntityCollection::swap(ExtrusionEntityCollection &c)
 {
     std::swap(this->entities, c.entities);
     std::swap(this->no_sort, c.no_sort);
-    std::swap(this->custom_extruder_id, c.custom_extruder_id);
 }
 
 void ExtrusionEntityCollection::clear()
