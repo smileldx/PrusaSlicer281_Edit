@@ -735,10 +735,6 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionString, multi_tool_speeds))
     // ldx[multi_tool_flows] add  zhe definition of zhe data type for multi_tool_flows
     ((ConfigOptionString, multi_tool_flows))
-    // ldx[multi_tool_nozzle_diameters] add  zhe definition of zhe data type for multi_tool_nozzle_diameters
-    ((ConfigOptionString, multi_tool_nozzle_diameters))
-    // ldx[multi_tool_material_diameters] add  zhe definition of zhe data type for multi_tool_material_diameters
-    ((ConfigOptionString, multi_tool_material_diameters))
     ((ConfigOptionPercent,              fill_density))
     ((ConfigOptionEnum<InfillPattern>,  fill_pattern))
     ((ConfigOptionEnum<FuzzySkinType>,  fuzzy_skin))

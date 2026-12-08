@@ -1535,24 +1535,6 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionString("1"));
 
-     // ldx[multi_tool_nozzle_diameters]
-    def = this->add("multi_tool_nozzle_diameters", coString);
-    def->label = L("Multi Tool Nozzle Diameters");
-    // def->category = L("Infill");
-    def->tooltip = L("Specify the nozzle diameters for multiple tools.");
-    def->sidetext = L("mm");
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionString("1"));
-
-     // ldx[multi_tool_material_diameters]
-    def = this->add("multi_tool_material_diameters", coString);
-    def->label = L("Multi Tool Material Diameters");
-    // def->category = L("Infill");
-    def->tooltip = L("Specify the material diameters for multiple tools.");
-    def->sidetext = L("mm");
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionString("1"));
-
 
     def = this->add("fill_density", coPercent);
     def->gui_flags = "show_value";

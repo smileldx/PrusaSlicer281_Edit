@@ -152,8 +152,6 @@ struct ExtrusionAttributes : ExtrusionFlow
     bool maybe_self_crossing{false};
     // ldx[multi_tool] Custom print speed in mm/s (<= 0 means default role speed)
     float custom_speed{ 0.f };
-    // ldx[multi_tool] Custom filament/material diameter in mm (<= 0 means default extruder diameter)
-    float material_diameter{ 0.f };
     // OVerhangAttributes are currently computed for perimeters if dynamic overhangs are enabled. 
     // They are used to control fan and print speed in export.
     std::optional<OverhangAttributes> overhang_attributes;
@@ -163,7 +161,7 @@ inline bool operator==(const ExtrusionAttributes &lhs, const ExtrusionAttributes
 {
     return static_cast<const ExtrusionFlow&>(lhs) == static_cast<const ExtrusionFlow&>(rhs) &&
            lhs.role == rhs.role && lhs.overhang_attributes == rhs.overhang_attributes &&
-           lhs.custom_speed == rhs.custom_speed && lhs.material_diameter == rhs.material_diameter;
+           lhs.custom_speed == rhs.custom_speed;
 }
 
 class ExtrusionPath : public ExtrusionEntity

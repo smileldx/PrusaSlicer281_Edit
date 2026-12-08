@@ -85,8 +85,6 @@ struct SurfaceFillParams
 	std::string multi_tool_speeds;
 	std::string multi_tool_flows;
 	std::string multi_tool_spacings;
-	std::string multi_tool_nozzle_diameters;
-	std::string multi_tool_material_diameters;
 	// Is bridging used for this fill? Bridging parameters may be used even if this->flow.bridge() is not set.
 	bool 			bridge;
     // Non-negative for a bridge.
@@ -137,8 +135,6 @@ struct SurfaceFillParams
 		RETURN_COMPARE_NON_EQUAL(multi_tool_speeds);
 		RETURN_COMPARE_NON_EQUAL(multi_tool_flows);
 		RETURN_COMPARE_NON_EQUAL(multi_tool_spacings);
-		RETURN_COMPARE_NON_EQUAL(multi_tool_nozzle_diameters);
-		RETURN_COMPARE_NON_EQUAL(multi_tool_material_diameters);
 		RETURN_COMPARE_NON_EQUAL(density);
 //		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, dont_adjust);
 		RETURN_COMPARE_NON_EQUAL(anchor_length);
@@ -166,8 +162,6 @@ struct SurfaceFillParams
 				this->multi_tool_speeds             == rhs.multi_tool_speeds             &&
 				this->multi_tool_flows              == rhs.multi_tool_flows              &&
 				this->multi_tool_spacings           == rhs.multi_tool_spacings           &&
-				this->multi_tool_nozzle_diameters   == rhs.multi_tool_nozzle_diameters   &&
-				this->multi_tool_material_diameters == rhs.multi_tool_material_diameters &&
 				this->bridge   			== rhs.bridge   		&&
 //				this->bridge_angle 		== rhs.bridge_angle		&&
 				this->density   		== rhs.density   		&&
@@ -286,15 +280,11 @@ std::vector<SurfaceFill> group_fills(const Layer &layer)
 					params.multi_tool_speeds              = region_config.multi_tool_speeds.value;
 					params.multi_tool_flows                = region_config.multi_tool_flows.value;
 					params.multi_tool_spacings            = region_config.multi_tool_spacings.value;
-					params.multi_tool_nozzle_diameters    = region_config.multi_tool_nozzle_diameters.value;
-					params.multi_tool_material_diameters  = region_config.multi_tool_material_diameters.value;
 				} else {
 					params.multi_tool_nozzles.clear();
 					params.multi_tool_speeds.clear();
 					params.multi_tool_flows.clear();
 					params.multi_tool_spacings.clear();
-					params.multi_tool_nozzle_diameters.clear();
-					params.multi_tool_material_diameters.clear();
 				}
 		        // Calculate the actual flow we'll be using for this infill.
 		        params.bridge = is_bridge || Fill::use_bridge_flow(params.pattern);
@@ -627,9 +617,7 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
 					surface_fill.params.multi_tool_nozzles,
 					surface_fill.params.multi_tool_speeds,
 					surface_fill.params.multi_tool_flows,
-					surface_fill.params.multi_tool_spacings,
-					surface_fill.params.multi_tool_nozzle_diameters,
-					surface_fill.params.multi_tool_material_diameters);
+					surface_fill.params.multi_tool_spacings);
 				if (!multi_layer_tool_params.empty()) {
 					size_t group_idx = (f->layer_id != size_t(-1)) ? (f->layer_id % multi_layer_tool_params.size()) : 0;
 					fill_mm->active_tool_params = multi_layer_tool_params[group_idx];
@@ -760,14 +748,16 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
                             ExtrusionEntityCollection *eec_tool = new ExtrusionEntityCollection();
                             eec_tool->no_sort = true;
                             // 1-based nozzle input mapped to 0-based extruder ID
-                            eec_tool->custom_extruder_id = (tp.nozzle > 0) ? (tp.nozzle - 1) : 0;
+                            const int extruder_id = (tp.nozzle > 0) ? (tp.nozzle - 1) : 0;
+                            eec_tool->custom_extruder_id = extruder_id;
 
                             double tool_speed = (tp.speed > 0.f) ? double(tp.speed) : layerm.region().config().infill_speed.value;
                             double tool_flow_mm3_per_mm = flow_mm3_per_mm;
                             if (tp.flow > 0.f && tool_speed > 0.0) {
                                 tool_flow_mm3_per_mm = double(tp.flow) / tool_speed;
                             }
-                            float tool_flow_width = (tp.nozzle_diameter > 0.f) ? tp.nozzle_diameter : float(flow_width);
+                            const float nozzle_dmr = float(this->object()->print()->config().nozzle_diameter.get_at(extruder_id));
+                            float tool_flow_width = (nozzle_dmr > 0.f) ? nozzle_dmr : float(flow_width);
                             float tool_height = surface_fill.params.flow.height();
 
                             ExtrusionAttributes attr{
@@ -776,7 +766,6 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
                                 f->is_self_crossing()
                             };
                             attr.custom_speed = (tp.speed > 0.f) ? tp.speed : 0.f;
-                            attr.material_diameter = (tp.material_diameter > 0.f) ? tp.material_diameter : 0.f;
 
                             extrusion_entities_append_paths(eec_tool->entities, std::move(tool_pls), attr, false);
                             if (!eec_tool->empty())

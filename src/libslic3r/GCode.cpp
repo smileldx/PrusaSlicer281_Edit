@@ -3215,14 +3215,7 @@ std::string GCodeGenerator::_extrude(
     }
 
     // calculate extrusion length per distance unit
-    double e_per_mm;
-    if (path_attr.material_diameter > 0.f) {
-        double r = 0.5 * path_attr.material_diameter;
-        double filament_crossection = (double)M_PI * r * r;
-        e_per_mm = (filament_crossection > 0.0) ? (path_attr.mm3_per_mm / filament_crossection) : 0.0;
-    } else {
-        e_per_mm = m_writer.extruder()->e_per_mm3() * path_attr.mm3_per_mm;
-    }
+    double e_per_mm = m_writer.extruder()->e_per_mm3() * path_attr.mm3_per_mm;
     if (m_writer.extrusion_axis().empty())
         // gcfNoExtrusion
         e_per_mm = 0;

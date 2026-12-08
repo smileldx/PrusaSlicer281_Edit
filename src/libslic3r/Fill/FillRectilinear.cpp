@@ -3274,16 +3274,12 @@ MultiLayerToolParams parse_multi_layer_tool_params(
     const std::string &nozzles,
     const std::string &speeds,
     const std::string &flows,
-    const std::string &spacings,
-    const std::string &nozzle_diameters,
-    const std::string &material_diameters)
+    const std::string &spacings)
 {
     std::vector<std::string> nozzle_groups   = split_trim(nozzles, ';');
     std::vector<std::string> speed_groups     = split_trim(speeds, ';');
     std::vector<std::string> flow_groups      = split_trim(flows, ';');
     std::vector<std::string> spacing_groups   = split_trim(spacings, ';');
-    std::vector<std::string> nozdia_groups    = split_trim(nozzle_diameters, ';');
-    std::vector<std::string> matdia_groups    = split_trim(material_diameters, ';');
 
     size_t num_groups = nozzle_groups.size();
     if (num_groups == 0)
@@ -3302,8 +3298,6 @@ MultiLayerToolParams parse_multi_layer_tool_params(
         std::vector<std::string> speed_vals   = split_trim(group_at(speed_groups, g), ',');
         std::vector<std::string> flow_vals    = split_trim(group_at(flow_groups, g), ',');
         std::vector<std::string> spacing_vals = split_trim(group_at(spacing_groups, g), ',');
-        std::vector<std::string> nozdia_vals  = split_trim(group_at(nozdia_groups, g), ',');
-        std::vector<std::string> matdia_vals  = split_trim(group_at(matdia_groups, g), ',');
 
         auto val_at = [](const std::vector<std::string> &vals, size_t idx, float def) -> float {
             if (vals.empty())
@@ -3320,8 +3314,6 @@ MultiLayerToolParams parse_multi_layer_tool_params(
             tp.speed             = val_at(speed_vals, i, 0.f);
             tp.flow              = val_at(flow_vals, i, 0.f);
             tp.spacing           = val_at(spacing_vals, i, 0.f);
-            tp.nozzle_diameter   = val_at(nozdia_vals, i, 0.f);
-            tp.material_diameter = val_at(matdia_vals, i, 0.f);
             tool_params.push_back(tp);
         }
         result.push_back(std::move(tool_params));

@@ -828,8 +828,6 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "multi_tool_spacings" 
             || opt_key == "multi_tool_flows"
             || opt_key == "multi_tool_speeds" 
-            || opt_key == "multi_tool_nozzle_diameters" 
-            || opt_key == "multi_tool_material_diameters"
             ) {
             steps.emplace_back(posPrepareInfill);
         } else if (

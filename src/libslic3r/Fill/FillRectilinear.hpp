@@ -35,12 +35,10 @@ class Surface;
 // extruders within one FillMultiMaterialMonotonicLines layer group.
 struct ToolParam
 {
-    int   nozzle             = 0;
-    float speed              = 0.f;
-    float flow               = 0.f;
-    float spacing            = 0.f;
-    float nozzle_diameter    = 0.f;
-    float material_diameter  = 0.f;
+    int   nozzle  = 0;
+    float speed   = 0.f;
+    float flow    = 0.f;
+    float spacing = 0.f;
 };
 // ldx[multi_tool] One layer's set of tool entries (parsed from the ',' separated tokens).
 using ToolParams = std::vector<ToolParam>;
@@ -55,9 +53,7 @@ MultiLayerToolParams parse_multi_layer_tool_params(
     const std::string &nozzles,
     const std::string &speeds,
     const std::string &flows,
-    const std::string &spacings,
-    const std::string &nozzle_diameters,
-    const std::string &material_diameters);
+    const std::string &spacings);
 
 class FillRectilinear : public Fill
 {
