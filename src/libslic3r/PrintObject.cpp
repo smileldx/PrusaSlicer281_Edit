@@ -826,8 +826,6 @@ bool PrintObject::invalidate_state_by_config_options(
              //ldx[infill_geo_spacing_mode] add spacing mode invalidation in posPrepareInfill
             || opt_key == "multi_tool_nozzles" 
             || opt_key == "multi_tool_spacings" 
-            || opt_key == "multi_tool_flows"
-            || opt_key == "multi_tool_speeds" 
             ) {
             steps.emplace_back(posPrepareInfill);
         } else if (

@@ -731,10 +731,6 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionString, multi_tool_nozzles))
     // ldx[multi_tool_spacings] add  zhe definition of zhe data type for multi_tool_spacings
     ((ConfigOptionString, multi_tool_spacings))
-    // ldx[multi_tool_speeds] add  zhe definition of zhe data type for multi_tool_speeds
-    ((ConfigOptionString, multi_tool_speeds))
-    // ldx[multi_tool_flows] add  zhe definition of zhe data type for multi_tool_flows
-    ((ConfigOptionString, multi_tool_flows))
     ((ConfigOptionPercent,              fill_density))
     ((ConfigOptionEnum<InfillPattern>,  fill_pattern))
     ((ConfigOptionEnum<FuzzySkinType>,  fuzzy_skin))
@@ -968,6 +964,9 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloat,              min_skirt_length))
     ((ConfigOptionString,             notes))
     ((ConfigOptionFloats,             nozzle_diameter))
+    // ldx[multi_tool] Per-extruder print speed (mm/s) and volumetric flow (mm³/s) for multi-tool infill
+    ((ConfigOptionFloats,             tool_speed))
+    ((ConfigOptionFloats,             tool_flow))
     ((ConfigOptionBool,               only_retract_when_crossing_perimeters))
     ((ConfigOptionBool,               ooze_prevention))
     ((ConfigOptionString,             output_filename_format))

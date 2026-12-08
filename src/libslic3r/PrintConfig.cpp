@@ -1517,24 +1517,6 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionString("1"));
 
-     // ldx[multi_tool_speeds]
-    def = this->add("multi_tool_speeds", coString);
-    def->label = L("Multi Tool Speeds");
-    // def->category = L("Infill");
-    def->tooltip = L("Specify the speeds for multiple tools.");
-    def->sidetext = L("mm/s");
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionString("1"));
-
-     // ldx[multi_tool_flows]
-    def = this->add("multi_tool_flows", coString);
-    def->label = L("Multi Tool Flows");
-    // def->category = L("Infill");
-    def->tooltip = L("Specify the flows for multiple tools.");
-    def->sidetext = L("mm³/s");
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionString("1"));
-
 
     def = this->add("fill_density", coPercent);
     def->gui_flags = "show_value";
@@ -2325,6 +2307,23 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("This is the diameter of your extruder nozzle (for example: 0.5, 0.35 etc.)");
     def->sidetext = L("mm");
     def->set_default_value(new ConfigOptionFloats { 0.4 });
+
+    // ldx[multi_tool] Per-extruder speed and volumetric flow for multi-tool infill
+    def = this->add("tool_speed", coFloats);
+    def->label = L("Multi-tool infill speed");
+    def->tooltip = L("Print speed for this extruder when used in Multi-Material Monotonic Lines infill (0 = use infill_speed).");
+    def->sidetext = L("mm/s");
+    def->min = 1;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats { 0. });
+
+    def = this->add("tool_flow", coFloats);
+    def->label = L("Multi-tool infill flow");
+    def->tooltip = L("Volumetric flow rate for this extruder when used in Multi-Material Monotonic Lines infill (0 = automatic).");
+    def->sidetext = L("mm³/s");
+    def->min = 0.001;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats { 0. });
 
     def = this->add("host_type", coEnum);
     def->label = L("Host Type");
@@ -3831,7 +3830,7 @@ void PrintConfigDef::init_extruder_option_keys()
         "retract_before_wipe", "retract_restart_extra", "retract_before_travel", "wipe",
         "travel_slope", "travel_max_lift", "travel_ramping_lift", "travel_lift_before_obstacle",
         "retract_layer_change", "retract_length_toolchange", "retract_restart_extra_toolchange", "extruder_colour",
-        "default_filament_profile", "nozzle_high_flow"
+        "default_filament_profile", "nozzle_high_flow", "tool_speed", "tool_flow"
     };
 
     m_extruder_retract_keys = {

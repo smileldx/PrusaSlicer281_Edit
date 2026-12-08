@@ -1509,10 +1509,6 @@ void TabPrint::build()
         optgroup->append_single_option_line("infill_geo_spacing_mode", category_path + "infill-geo-spacing-mode");
         //ldx[multi_tool_nozzles]
         optgroup->append_single_option_line("multi_tool_nozzles", category_path + "multi-tool-nozzles");
-        //ldx[multi_tool_speeds]
-        optgroup->append_single_option_line("multi_tool_speeds", category_path + "multi-tool-speeds");
-        //ldx[multi_tool_flows]
-        optgroup->append_single_option_line("multi_tool_flows", category_path + "multi-tool-flows");
         // ldx[multi_tool_spacings]
         optgroup->append_single_option_line("multi_tool_spacings", category_path + "multi-tool-spacings");
 
@@ -3159,6 +3155,7 @@ const std::vector<std::string> extruder_options = {
     "retract_layer_change", "wipe", "retract_before_wipe", "travel_ramping_lift",
     "travel_slope", "travel_max_lift", "travel_lift_before_obstacle", "nozzle_high_flow",
     "retract_length_toolchange", "retract_restart_extra_toolchange",
+    "tool_speed", "tool_flow",
 };
 
 void TabPrinter::build_extruder_pages(size_t n_before_extruders)
@@ -3250,6 +3247,10 @@ void TabPrinter::build_extruder_pages(size_t n_before_extruders)
         };
 
         optgroup->append_single_option_line("nozzle_high_flow", "", extruder_idx);
+
+        optgroup = page->new_optgroup(L("Multi-tool infill"));
+        optgroup->append_single_option_line("tool_speed", "", extruder_idx);
+        optgroup->append_single_option_line("tool_flow", "", extruder_idx);
 
         optgroup = page->new_optgroup(L("Preview"));
 

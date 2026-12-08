@@ -36,8 +36,6 @@ class Surface;
 struct ToolParam
 {
     int   nozzle  = 0;
-    float speed   = 0.f;
-    float flow    = 0.f;
     float spacing = 0.f;
 };
 // ldx[multi_tool] One layer's set of tool entries (parsed from the ',' separated tokens).
@@ -45,14 +43,12 @@ using ToolParams = std::vector<ToolParam>;
 // ldx[multi_tool] All layer groups (parsed from the ';' separated tokens); cycled via layer_id % size().
 using MultiLayerToolParams = std::vector<ToolParams>;
 
-// ldx[multi_tool] Parses the six multi_tool_* strings (layer groups separated by ';', per-nozzle values
-// separated by ',') into a MultiLayerToolParams structure. Strings with fewer layer groups than others
-// are reused cyclically for the missing groups; strings with fewer per-nozzle values than the "nozzles"
-// column reuse the last available value.
+// ldx[multi_tool] Parses the multi_tool_nozzles and multi_tool_spacings strings (layer groups separated by ';',
+// per-nozzle values separated by ',') into a MultiLayerToolParams structure. Strings with fewer layer groups
+// than others are reused cyclically for the missing groups; strings with fewer per-nozzle values than the
+// "nozzles" column reuse the last available value.
 MultiLayerToolParams parse_multi_layer_tool_params(
     const std::string &nozzles,
-    const std::string &speeds,
-    const std::string &flows,
     const std::string &spacings);
 
 class FillRectilinear : public Fill

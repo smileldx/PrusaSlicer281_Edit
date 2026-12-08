@@ -3267,19 +3267,15 @@ static std::vector<std::string> split_trim(const std::string &input, char delim)
     return out;
 }
 
-// ldx[multi_tool] Parses the six multi_tool_* strings into a MultiLayerToolParams structure.
+// ldx[multi_tool] Parses the multi_tool_nozzles and multi_tool_spacings strings into a MultiLayerToolParams structure.
 // Layer groups are separated by ';'; per-nozzle values within a group are separated by ','.
 // Shorter columns are padded by repeating their last available value / layer group.
 MultiLayerToolParams parse_multi_layer_tool_params(
     const std::string &nozzles,
-    const std::string &speeds,
-    const std::string &flows,
     const std::string &spacings)
 {
     std::vector<std::string> nozzle_groups   = split_trim(nozzles, ';');
-    std::vector<std::string> speed_groups     = split_trim(speeds, ';');
-    std::vector<std::string> flow_groups      = split_trim(flows, ';');
-    std::vector<std::string> spacing_groups   = split_trim(spacings, ';');
+    std::vector<std::string> spacing_groups  = split_trim(spacings, ';');
 
     size_t num_groups = nozzle_groups.size();
     if (num_groups == 0)
@@ -3294,9 +3290,7 @@ MultiLayerToolParams parse_multi_layer_tool_params(
     MultiLayerToolParams result;
     result.reserve(num_groups);
     for (size_t g = 0; g < num_groups; ++g) {
-        std::vector<std::string> nozzle_vals = split_trim(group_at(nozzle_groups, g), ',');
-        std::vector<std::string> speed_vals   = split_trim(group_at(speed_groups, g), ',');
-        std::vector<std::string> flow_vals    = split_trim(group_at(flow_groups, g), ',');
+        std::vector<std::string> nozzle_vals  = split_trim(group_at(nozzle_groups, g), ',');
         std::vector<std::string> spacing_vals = split_trim(group_at(spacing_groups, g), ',');
 
         auto val_at = [](const std::vector<std::string> &vals, size_t idx, float def) -> float {
@@ -3311,8 +3305,6 @@ MultiLayerToolParams parse_multi_layer_tool_params(
         for (size_t i = 0; i < nozzle_vals.size(); ++i) {
             ToolParam tp;
             try { tp.nozzle = std::stoi(nozzle_vals[i]); } catch (const std::exception &) { tp.nozzle = 0; }
-            tp.speed             = val_at(speed_vals, i, 0.f);
-            tp.flow              = val_at(flow_vals, i, 0.f);
             tp.spacing           = val_at(spacing_vals, i, 0.f);
             tool_params.push_back(tp);
         }
