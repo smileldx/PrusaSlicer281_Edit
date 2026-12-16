@@ -843,6 +843,11 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "first_layer_extrusion_width") {
             steps.emplace_back(posInfill);
         } else if (opt_key == "fill_pattern") {
+            const auto *old_pat = old_config.option<ConfigOptionEnum<InfillPattern>>(opt_key);
+            const auto *new_pat = new_config.option<ConfigOptionEnum<InfillPattern>>(opt_key);
+            if ((old_pat && old_pat->value == ipMultiMaterialMonotonicLines) ||
+                (new_pat && new_pat->value == ipMultiMaterialMonotonicLines))
+                steps.emplace_back(posPerimeters);
             steps.emplace_back(posPrepareInfill);
         } else if (opt_key == "fill_density") {
             // One likely wants to reslice only when switching between zero infill to simulate boolean difference (subtracting volumes),
@@ -862,6 +867,7 @@ bool PrintObject::invalidate_state_by_config_options(
         } else if (
                opt_key == "external_perimeter_extrusion_width"
             || opt_key == "perimeter_extruder"
+            || opt_key == "multi_tool_perimeter_nozzles"
             || opt_key == "fuzzy_skin"
             || opt_key == "fuzzy_skin_thickness"
             || opt_key == "fuzzy_skin_point_dist"

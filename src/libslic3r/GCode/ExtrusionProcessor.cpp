@@ -5,7 +5,6 @@
 #include <map>
 #include <optional>
 #include <cstddef>
-
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/Config.hpp"
 #include "libslic3r/Exception.hpp"
@@ -119,6 +118,7 @@ ExtrusionEntityCollection calculate_and_split_overhanging_extrusions(const Extru
 {
     ExtrusionEntityCollection result{};
     result.no_sort = ecc->no_sort;
+    result.custom_extruder_id = ecc->custom_extruder_id;
     for (const auto *e : ecc->entities) {
         if (auto *col = dynamic_cast<const ExtrusionEntityCollection *>(e)) {
             result.append(calculate_and_split_overhanging_extrusions(col, unscaled_prev_layer, prev_layer_curled_lines));

@@ -165,6 +165,75 @@ void LayerRegion::make_perimeters(
             ExtrusionRange{ gap_fills_begin,  uint32_t(m_thin_fills.size()) });
         fill_expolygons_ranges.emplace_back(ExtrusionRange{ fill_expolygons_begin, uint32_t(fill_expolygons.size()) });
     }
+
+    // ldx[multi_tool_perimeter_nozzles] When fill_pattern is MultiMaterialMonotonicLines and perimeters > 0,
+    // cycle through multi_tool_perimeter_nozzles by layer index and apply extruder-level tool_speed & tool_flow.
+    if (region_config.fill_pattern.value == ipMultiMaterialMonotonicLines &&
+        region_config.perimeters.value > 0 &&
+        !region_config.multi_tool_perimeter_nozzles.value.empty() &&
+        !m_perimeters.empty()) {
+        std::vector<int> perimeter_nozzles;
+        const std::string &raw = region_config.multi_tool_perimeter_nozzles.value;
+        size_t start = 0;
+        while (start < raw.size()) {
+            size_t end = raw.find_first_of(",;", start);
+            std::string token = (end == std::string::npos) ? raw.substr(start) : raw.substr(start, end - start);
+            size_t first = token.find_first_not_of(" \t\r\n");
+            if (first != std::string::npos) {
+                size_t last = token.find_last_not_of(" \t\r\n");
+                try {
+                    int nozzle = std::stoi(token.substr(first, last - first + 1));
+                    if (nozzle > 0)
+                        perimeter_nozzles.push_back(nozzle);
+                } catch (const std::exception &) {
+                }
+            }
+            if (end == std::string::npos)
+                break;
+            start = end + 1;
+        }
+
+        if (!perimeter_nozzles.empty()) {
+            const int nozzle_1based = perimeter_nozzles[this->layer()->id() % perimeter_nozzles.size()];
+            const int extruder_id   = nozzle_1based - 1;
+            const float cfg_speed   = float(print_config.tool_speed.get_at(extruder_id));
+            const float cfg_flow    = float(print_config.tool_flow.get_at(extruder_id));
+            const float nozzle_dmr  = float(print_config.nozzle_diameter.get_at(extruder_id));
+
+            const double denom_speed = (cfg_speed > 0.f) ? double(cfg_speed) : region_config.perimeter_speed.value;
+            const double custom_mm3_per_mm = (cfg_flow > 0.f && denom_speed > 0.0) ? (double(cfg_flow) / denom_speed) : 0.0;
+
+            auto apply_to_path = [&](ExtrusionPath &path) {
+                ExtrusionAttributes &attr = path.attributes_mutable();
+                if (cfg_speed > 0.f)
+                    attr.custom_speed = cfg_speed;
+                if (custom_mm3_per_mm > 0.0)
+                    attr.mm3_per_mm = custom_mm3_per_mm;
+                if (nozzle_dmr > 0.f)
+                    attr.width = nozzle_dmr;
+            };
+
+            auto apply_recursive = [&](auto &self, ExtrusionEntity *ee) -> void {
+                if (ee == nullptr)
+                    return;
+                if (auto *eec = dynamic_cast<ExtrusionEntityCollection *>(ee)) {
+                    eec->custom_extruder_id = extruder_id;
+                    for (ExtrusionEntity *child : eec->entities)
+                        self(self, child);
+                } else if (auto *loop = dynamic_cast<ExtrusionLoop *>(ee)) {
+                    for (ExtrusionPath &path : loop->paths)
+                        apply_to_path(path);
+                } else if (auto *mpath = dynamic_cast<ExtrusionMultiPath *>(ee)) {
+                    for (ExtrusionPath &path : mpath->paths)
+                        apply_to_path(path);
+                } else if (auto *path = dynamic_cast<ExtrusionPath *>(ee)) {
+                    apply_to_path(*path);
+                }
+            };
+
+            apply_recursive(apply_recursive, &m_perimeters);
+        }
+    }
 }
 
 #if 1

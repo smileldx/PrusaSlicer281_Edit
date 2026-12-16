@@ -283,7 +283,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             osteps.emplace_back(posSupportMaterial);
             steps.emplace_back(psSkirtBrim);
         } else if (opt_key == "tool_speed" || opt_key == "tool_flow") {
-            // ldx[multi_tool] Changing per-extruder multi-tool speed/flow affects mm3_per_mm & custom_speed computed during infill generation.
+            // ldx[multi_tool] Changing per-extruder multi-tool speed/flow affects mm3_per_mm & custom_speed computed during infill/perimeter generation.
+            osteps.emplace_back(posPerimeters);
             osteps.emplace_back(posPrepareInfill);
             osteps.emplace_back(posInfill);
         } else if (opt_key == "avoid_crossing_curled_overhangs") {

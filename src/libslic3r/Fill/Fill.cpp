@@ -471,11 +471,39 @@ static void insert_fills_into_islands(Layer &layer, uint32_t fill_region_id, uin
 	               point.y() >= bbox.min.y() && point.y() < bbox.max.y() &&
 	               layer.lslices[lslice_idx].contour.contains(point);
 	    };
-	    Point point = layer.get_region(fill_region_id)->fills().entities[fill_begin]->first_point();
+	    const ExtrusionEntity *first_entity = layer.get_region(fill_region_id)->fills().entities[fill_begin];
+	    Point point = first_entity->first_point();
 	    int lslice_idx = int(layer.lslices_ex.size()) - 1;
 	    for (; lslice_idx >= 0; -- lslice_idx)
 	        if (point_inside_surface(lslice_idx, point))
 	        	break;
+
+	    // ldx[geo_spacing_mode] When pure geometric infill (outer_offset = -0.0001mm) is used with perimeters == 0,
+	    // first_point() lies right on the boundary and rotation rounding can push it 1 unit outside lslices[i].contour
+	    // (or onto bbox.max). Fall back to the geometric midpoint of the first segment, and finally to the closest bbox.
+	    if (lslice_idx < 0) {
+	        const Point &p1 = first_entity->first_point();
+	        const Point &p2 = first_entity->last_point();
+	        const Point mid_point(coord_t((int64_t(p1.x()) + int64_t(p2.x())) / 2),
+	                              coord_t((int64_t(p1.y()) + int64_t(p2.y())) / 2));
+	        for (int i = int(layer.lslices_ex.size()) - 1; i >= 0; --i) {
+	            if (point_inside_surface(i, mid_point)) {
+	                lslice_idx = i;
+	                point = mid_point;
+	                break;
+	            }
+	        }
+	    }
+	    if (lslice_idx < 0 && !layer.lslices_ex.empty()) {
+	        double best_dist2 = std::numeric_limits<double>::max();
+	        for (int i = int(layer.lslices_ex.size()) - 1; i >= 0; --i) {
+	            double d2 = bbox_point_distance_squared(layer.lslices_ex[i].bbox, point);
+	            if (d2 < best_dist2) {
+	                best_dist2 = d2;
+	                lslice_idx = i;
+	            }
+	        }
+	    }
 	    assert(lslice_idx >= 0);
 	    if (lslice_idx >= 0) {
 	    	LayerSlice &lslice = layer.lslices_ex[lslice_idx];

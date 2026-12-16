@@ -471,6 +471,8 @@ static std::vector<std::string> s_Preset_print_options {
     "infill_geo_spacing_mode",
     // ldx[multi_tool_nozzles] add multi_tool_nozzles Preset_print_options
     "multi_tool_nozzles",
+    // ldx[multi_tool_perimeter_nozzles]
+    "multi_tool_perimeter_nozzles",
     // ldx[multi_tool_spacings] add multi_tool_spacings Preset_print_options
     "multi_tool_spacings",
     "bridge_angle",

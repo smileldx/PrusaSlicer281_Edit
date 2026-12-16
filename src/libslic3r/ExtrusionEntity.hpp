@@ -200,6 +200,7 @@ public:
     double length() const override;
    
     const ExtrusionAttributes&  attributes() const { return m_attributes; }
+    ExtrusionAttributes&        attributes_mutable() { return m_attributes; }
     ExtrusionRole               role() const override { return m_attributes.role; }
     float                       width() const { return m_attributes.width; }
     float                       height() const { return m_attributes.height; }

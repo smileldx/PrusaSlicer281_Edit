@@ -287,14 +287,31 @@ void ToolOrdering::collect_extruders(
 
             if (! layerm->perimeters().empty()) {
                 bool something_nonoverriddable = true;
+                bool has_custom_extruder       = false;
 
                 if (m_print_config_ptr) { // in this case complete_objects is false (see ToolOrdering constructors)
                     something_nonoverriddable = false;
-                    for (const ExtrusionEntity *eec : layerm->perimeters()) // let's check if there are nonoverriddable entities
-                        if (is_overriddable(dynamic_cast<const ExtrusionEntityCollection&>(*eec), layer_tools, *m_print_config_ptr, object, region))
+                    for (const ExtrusionEntity *ee : layerm->perimeters()) { // let's check if there are nonoverriddable entities
+                        const auto *eec = dynamic_cast<const ExtrusionEntityCollection*>(ee);
+                        if (eec && eec->custom_extruder_id >= 0) {
+                            layer_tools.extruders.emplace_back(eec->custom_extruder_id + 1);
+                            has_custom_extruder = true;
+                        } else if (is_overriddable(dynamic_cast<const ExtrusionEntityCollection&>(*ee), layer_tools, *m_print_config_ptr, object, region)) {
                             layer_tools.wiping_extrusions_nonconst().set_something_overridable();
-                        else
+                        } else {
                             something_nonoverriddable = true;
+                        }
+                    }
+                } else {
+                    for (const ExtrusionEntity *ee : layerm->perimeters()) {
+                        const auto *eec = dynamic_cast<const ExtrusionEntityCollection*>(ee);
+                        if (eec && eec->custom_extruder_id >= 0) {
+                            layer_tools.extruders.emplace_back(eec->custom_extruder_id + 1);
+                            has_custom_extruder = true;
+                        }
+                    }
+                    if (has_custom_extruder)
+                        something_nonoverriddable = false;
                 }
 
                 if (something_nonoverriddable)

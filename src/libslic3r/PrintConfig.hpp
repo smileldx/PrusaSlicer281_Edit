@@ -729,6 +729,8 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionBool,                 forced_reversal))
     // ldx[multi_tool_nozzles] add  zhe definition of zhe data type for multi_tool_nozzles
     ((ConfigOptionString, multi_tool_nozzles))
+    // ldx[multi_tool_perimeter_nozzles] per-layer nozzles for perimeters in MultiMaterialMonotonicLines mode
+    ((ConfigOptionString, multi_tool_perimeter_nozzles))
     // ldx[multi_tool_spacings] add  zhe definition of zhe data type for multi_tool_spacings
     ((ConfigOptionString, multi_tool_spacings))
     ((ConfigOptionPercent,              fill_density))

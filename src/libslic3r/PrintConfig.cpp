@@ -1508,6 +1508,14 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionString("1"));
 
+    // ldx[multi_tool_perimeter_nozzles]
+    def = this->add("multi_tool_perimeter_nozzles", coString);
+    def->label = L("Multi Tool Perimeter Nozzles");
+    def->tooltip = L("Specify the nozzles cycled per layer (separated by ',') for printing perimeters when fill_pattern is Multi-Material Monotonic Lines and perimeters > 0.");
+    def->sidetext = L("");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionString(""));
+
     // ldx[multi_tool_spacings]
     def = this->add("multi_tool_spacings", coString);
     def->label = L("Multi Tool Spacings");
@@ -2313,9 +2321,9 @@ void PrintConfigDef::init_fff_params()
     def->label = L("Multi-tool infill speed");
     def->tooltip = L("Print speed for this extruder when used in Multi-Material Monotonic Lines infill (0 = use infill_speed).");
     def->sidetext = L("mm/s");
-    def->min = 1;
+    def->min = 0.99;
     def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloats { 0. });
+    def->set_default_value(new ConfigOptionFloats { 20. });
 
     def = this->add("tool_flow", coFloats);
     def->label = L("Multi-tool infill flow");
@@ -2323,7 +2331,7 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = L("mm³/s");
     def->min = 0.001;
     def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloats { 0. });
+    def->set_default_value(new ConfigOptionFloats { 0.01 });
 
     def = this->add("host_type", coEnum);
     def->label = L("Host Type");

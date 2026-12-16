@@ -1418,6 +1418,8 @@ void TabPrint::build()
 
         optgroup = page->new_optgroup(L("Vertical shells"));
         optgroup->append_single_option_line("perimeters", category_path + "perimeters");
+        //ldx add multi_tool_perimeter_nozzles used for MultiMaterialMonotonicLines
+        optgroup->append_single_option_line( "multi_tool_perimeter_nozzles", category_path + "multi-tool-perimeter-nozzles");
         optgroup->append_single_option_line("spiral_vase", category_path + "spiral-vase");
 
         Line line { "", "" };
