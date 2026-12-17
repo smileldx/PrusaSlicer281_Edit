@@ -375,6 +375,8 @@ struct SegmentedIntersectionLine
     size_t                              idx;
     // x position of this vertical intersection line.
     coord_t                             pos;
+    // ldx[multi_tool] Tool index (in active_tool_params) assigned to this line.
+    size_t                              tool_idx { 0 };
     // List of intersection points with polygons, sorted increasingly by the y axis.
     std::vector<SegmentIntersection>    intersections;
 };
@@ -1006,35 +1008,13 @@ static std::vector<SegmentedIntersectionLine> slice_region_by_vertical_lines(con
     return segs;
 }
 /// <summary>
-/// ldx[multi_tool] Slices poly_with_offset by vertical lines with cyclic multi-tool spacings.
+/// ldx[multi_tool] Slices poly_with_offset by precomputed vertical lines (with assigned tool indices).
 /// Uses identical geometric intersection and topological classification logic as slice_region_by_vertical_lines().
 /// </summary>
 static std::vector<SegmentedIntersectionLine> slice_region_by_vertical_lines_for_multi_tool(
     const ExPolygonWithOffset &poly_with_offset,
-    coord_t x0,
-    coord_t x_max,
-    const ToolParams &tool_params)
+    std::vector<SegmentedIntersectionLine> segs)
 {
-    if (tool_params.empty() || x0 > x_max)
-        return {};
-
-    // Allocate storage for vertical lines with cyclic multi-tool spacings
-    std::vector<SegmentedIntersectionLine> segs;
-    coord_t cur_x = x0;
-    size_t tool_idx = 0;
-    while (cur_x <= x_max) {
-        SegmentedIntersectionLine sil;
-        sil.idx = segs.size();
-        sil.pos = cur_x;
-        segs.push_back(sil);
-
-        coord_t sp = coord_t(scale_(tool_params[tool_idx % tool_params.size()].spacing));
-        if (sp <= 0)
-            sp = coord_t(scale_(0.4));
-        cur_x += sp;
-        ++tool_idx;
-    }
-
     if (segs.empty())
         return {};
 
@@ -3012,6 +2992,28 @@ static void polylines_from_paths(const std::vector<MonotonicRegionLink> &path, c
     }
 }
 
+// Returns the object's bounding box width along the rotated X axis (falls back to src_bbox if object_bbox is empty).
+static coord_t rotated_object_width_x(const BoundingBox &object_bbox, const BoundingBox &src_bbox, float angle)
+{
+    if (empty(object_bbox))
+        return src_bbox.size().x();
+
+    const Point corners[4] = {
+        object_bbox.min,
+        Point(object_bbox.max.x(), object_bbox.min.y()),
+        object_bbox.max,
+        Point(object_bbox.min.x(), object_bbox.max.y())
+    };
+    coord_t rot_min_x = std::numeric_limits<coord_t>::max();
+    coord_t rot_max_x = std::numeric_limits<coord_t>::lowest();
+    for (const Point &c : corners) {
+        coord_t rx = c.rotated(-angle).x();
+        rot_min_x = std::min(rot_min_x, rx);
+        rot_max_x = std::max(rot_max_x, rx);
+    }
+    return rot_max_x - rot_min_x;
+}
+
 // The extended bounding box of the whole object that covers any rotation of every layer.
 BoundingBox FillRectilinear::extended_object_bounding_box() const {
     BoundingBox out = this->bounding_box;
@@ -3088,21 +3090,22 @@ bool FillRectilinear::fill_surface_by_lines(const Surface *surface, const FillPa
     // define flow spacing according to requested density
     // ldx[infill_geo_spacing_mode]
     // 0: Original mode
-    // 1: StrictFixedSpacing - exact line_spacing, no adjustment, tail gap left blank
-    // 2: FixedSpacingDistribute - adjusts line_spacing using _adjust_solid_spacing to evenly
-    // distribute across width
-    if (params.geo_spacing_mode == 2) {
-        line_spacing = this->_adjust_solid_spacing(bounding_box_src.size().x(), line_spacing);
-        this->spacing = unscale<double>(line_spacing);
-    } else if (params.geo_spacing_mode == 1) {
-        // Strict: line_spacing stays strictly scale_(this->line_spacing), tail gap left blank
-    } else if (params.full_infill() && !params.dont_adjust) {
+    // 1: StrictFixedSpacing - exact line_spacing, aligned to object center refpt (odd lines for symmetric parts)
+    // 2: FixedSpacingDistribute - exact line_spacing, aligned to object center refpt shifted by line_spacing/2 when max line count is even
+    if (params.geo_spacing_mode == 0 && params.full_infill() && !params.dont_adjust) {
         line_spacing = this->_adjust_solid_spacing(bounding_box_src.size().x(), line_spacing);
         this->spacing = unscale<double>(line_spacing);
     } else {
         // extend bounding box so that our pattern will be aligned with other layers
         // Transform the reference point to the rotated coordinate system.
         Point refpt = rotate_vector.second.rotated(-rotate_vector.first);
+        if (params.geo_spacing_mode == 2) {
+            const coord_t obj_width = rotated_object_width_x(this->bounding_box, bounding_box_src, rotate_vector.first);
+            const coord_t intervals = (obj_width > coord_t(SCALED_EPSILON)) ? (obj_width - coord_t(SCALED_EPSILON)) / line_spacing : 0;
+            const coord_t max_lines = intervals + 1;
+            if (max_lines % 2 == 0)
+                refpt.x() += line_spacing / 2;
+        }
         // align_to_grid will not work correctly with positive pattern_shift.
         coord_t pattern_shift_scaled = coord_t(scale_(pattern_shift)) % line_spacing;
         refpt.x() -= (pattern_shift_scaled >= 0) ? pattern_shift_scaled :
@@ -3467,10 +3470,120 @@ Polylines FillMultiMaterialMonotonicLines::fill_surface(const Surface *surface, 
     coord_t x0    = bounding_box_src.min(0);
     coord_t x_max = bounding_box_src.max(0);
 
-    std::vector<SegmentedIntersectionLine> segs =
-        slice_region_by_vertical_lines_for_multi_tool(poly_with_offset, x0, x_max, this->active_tool_params);
-
     const size_t num_tools = this->active_tool_params.size();
+    auto tool_spacing = [this, num_tools](size_t idx) -> coord_t {
+        coord_t sp = coord_t(scale_(this->active_tool_params[idx % num_tools].spacing));
+        return (sp > 0) ? sp : coord_t(scale_(0.4));
+    };
+
+    std::vector<SegmentedIntersectionLine> raw_segs;
+    if (params.geo_spacing_mode == 0) {
+        coord_t cur_x = x0;
+        size_t idx = 0;
+        while (cur_x <= x_max) {
+            SegmentedIntersectionLine sil;
+            sil.idx = raw_segs.size();
+            sil.pos = cur_x;
+            sil.tool_idx = idx % num_tools;
+            raw_segs.push_back(sil);
+            cur_x += tool_spacing(idx);
+            ++idx;
+        }
+    } else {
+        const coord_t ref_x = rotate_vector.second.rotated(-rotate_vector.first).x();
+        bool use_even_alternating = false;
+        if (params.geo_spacing_mode == 2) {
+            coord_t sum_sp = 0;
+            for (size_t i = 0; i < num_tools; ++i)
+                sum_sp += tool_spacing(i);
+            const coord_t avg_sp = std::max<coord_t>(1, sum_sp / coord_t(num_tools));
+            const coord_t obj_width = rotated_object_width_x(this->bounding_box, bounding_box_src, rotate_vector.first);
+            const coord_t intervals = (obj_width > coord_t(SCALED_EPSILON)) ? (obj_width - coord_t(SCALED_EPSILON)) / avg_sp : 0;
+            const coord_t max_lines = intervals + 1;
+            use_even_alternating = (max_lines % 2 == 0);
+        }
+
+        if (use_even_alternating) {
+            // Even line count: shift ref_x by half spacing and alternate nozzles cyclically across layers.
+            const coord_t sp0 = tool_spacing(0);
+            const coord_t center_x = ref_x + sp0 / 2;
+
+            std::vector<SegmentedIntersectionLine> left_segs;
+            coord_t cur_x = center_x;
+            long long k = 0;
+            while (cur_x >= x0) {
+                if (cur_x <= x_max) {
+                    SegmentedIntersectionLine sil;
+                    sil.pos = cur_x;
+                    sil.tool_idx = size_t(((k % static_cast<long long>(num_tools)) + static_cast<long long>(num_tools)) % static_cast<long long>(num_tools));
+                    left_segs.push_back(sil);
+                }
+                --k;
+                const size_t step_idx = size_t(((k % static_cast<long long>(num_tools)) + static_cast<long long>(num_tools)) % static_cast<long long>(num_tools));
+                cur_x -= tool_spacing(step_idx);
+            }
+            for (auto it = left_segs.rbegin(); it != left_segs.rend(); ++it)
+                raw_segs.push_back(*it);
+
+            k = 1;
+            cur_x = center_x + tool_spacing(0);
+            while (cur_x <= x_max) {
+                if (cur_x >= x0) {
+                    SegmentedIntersectionLine sil;
+                    sil.pos = cur_x;
+                    sil.tool_idx = size_t(k % static_cast<long long>(num_tools));
+                    raw_segs.push_back(sil);
+                }
+                cur_x += tool_spacing(size_t(k));
+                ++k;
+            }
+        } else {
+            // Odd line count (mode == 1, or mode == 2 with odd max_lines):
+            // Place tool 0 at ref_x and arrange symmetrically outward (e.g. 3, 2, 1, 2, 3).
+            std::vector<SegmentedIntersectionLine> left_segs;
+            coord_t cur_x = ref_x - tool_spacing(0);
+            size_t k = 1;
+            while (cur_x >= x0) {
+                if (cur_x <= x_max) {
+                    SegmentedIntersectionLine sil;
+                    sil.pos = cur_x;
+                    sil.tool_idx = k % num_tools;
+                    left_segs.push_back(sil);
+                }
+                cur_x -= tool_spacing(k);
+                ++k;
+            }
+            for (auto it = left_segs.rbegin(); it != left_segs.rend(); ++it)
+                raw_segs.push_back(*it);
+
+            if (ref_x >= x0 && ref_x <= x_max) {
+                SegmentedIntersectionLine sil;
+                sil.pos = ref_x;
+                sil.tool_idx = 0;
+                raw_segs.push_back(sil);
+            }
+
+            cur_x = ref_x + tool_spacing(0);
+            k = 1;
+            while (cur_x <= x_max) {
+                if (cur_x >= x0) {
+                    SegmentedIntersectionLine sil;
+                    sil.pos = cur_x;
+                    sil.tool_idx = k % num_tools;
+                    raw_segs.push_back(sil);
+                }
+                cur_x += tool_spacing(k);
+                ++k;
+            }
+        }
+
+        for (size_t i = 0; i < raw_segs.size(); ++i)
+            raw_segs[i].idx = i;
+    }
+
+    std::vector<SegmentedIntersectionLine> segs =
+        slice_region_by_vertical_lines_for_multi_tool(poly_with_offset, std::move(raw_segs));
+
     if (num_tools == 0 || segs.empty()) {
         this->tool_polylines.clear();
         return {};
@@ -3482,7 +3595,7 @@ Polylines FillMultiMaterialMonotonicLines::fill_surface(const Surface *surface, 
 
     for (size_t i_seg = 0; i_seg < segs.size(); ++ i_seg) {
         const SegmentedIntersectionLine &sil = segs[i_seg];
-        size_t tool_idx = i_seg % num_tools;
+        size_t tool_idx = sil.tool_idx % num_tools;
         for (size_t i = 0; i < sil.intersections.size();) {
             size_t j = i + 1;
             for (; j < sil.intersections.size() && sil.intersections[j].is_inner(); ++ j) ;
