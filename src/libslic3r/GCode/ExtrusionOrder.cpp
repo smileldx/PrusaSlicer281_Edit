@@ -87,7 +87,7 @@ ExtrusionEntitiesPtr extract_infill_extrusions(
                 continue;
             }
 
-            if (eec->custom_extruder_id >= 0 || eec->can_reverse()) {
+            if (eec->can_reverse()) {
                 // Flatten the infill collection for better path planning.
                 for (auto *ee : eec->entities) {
                     result.emplace_back(ee);
