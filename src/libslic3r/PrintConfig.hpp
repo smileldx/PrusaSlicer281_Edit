@@ -733,6 +733,8 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionString, multi_tool_perimeter_nozzles))
     // ldx[multi_tool_spacings] add  zhe definition of zhe data type for multi_tool_spacings
     ((ConfigOptionString, multi_tool_spacings))
+    // ldx[one_way_arrangement] arrange fill lines from left to right (true) or center-outward (false) in MultiMaterialMonotonicLines
+    ((ConfigOptionBool, one_way_arrangement))
     ((ConfigOptionPercent,              fill_density))
     ((ConfigOptionEnum<InfillPattern>,  fill_pattern))
     ((ConfigOptionEnum<FuzzySkinType>,  fuzzy_skin))

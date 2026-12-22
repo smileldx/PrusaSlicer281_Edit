@@ -83,6 +83,8 @@ struct SurfaceFillParams
 	// Layer groups separated by ';', per-nozzle values separated by ','.
 	std::string multi_tool_nozzles;
 	std::string multi_tool_spacings;
+	// ldx[one_way_arrangement] only populated when pattern == ipMultiMaterialMonotonicLines.
+	bool one_way_arrangement = true;
 	// Is bridging used for this fill? Bridging parameters may be used even if this->flow.bridge() is not set.
 	bool 			bridge;
     // Non-negative for a bridge.
@@ -131,6 +133,7 @@ struct SurfaceFillParams
 		// ldx[multi_tool] include raw multi-tool strings in ordering so distinct configs are not merged.
 		RETURN_COMPARE_NON_EQUAL(multi_tool_nozzles);
 		RETURN_COMPARE_NON_EQUAL(multi_tool_spacings);
+		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, one_way_arrangement);
 		RETURN_COMPARE_NON_EQUAL(density);
 //		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, dont_adjust);
 		RETURN_COMPARE_NON_EQUAL(anchor_length);
@@ -156,6 +159,7 @@ struct SurfaceFillParams
 				// ldx[multi_tool] include raw multi-tool strings in equality check.
 				this->multi_tool_nozzles            == rhs.multi_tool_nozzles            &&
 				this->multi_tool_spacings           == rhs.multi_tool_spacings           &&
+				this->one_way_arrangement           == rhs.one_way_arrangement           &&
 				this->bridge   			== rhs.bridge   		&&
 //				this->bridge_angle 		== rhs.bridge_angle		&&
 				this->density   		== rhs.density   		&&
@@ -272,9 +276,11 @@ std::vector<SurfaceFill> group_fills(const Layer &layer)
 				if (params.pattern == ipMultiMaterialMonotonicLines) {
 					params.multi_tool_nozzles            = region_config.multi_tool_nozzles.value;
 					params.multi_tool_spacings            = region_config.multi_tool_spacings.value;
+					params.one_way_arrangement           = region_config.one_way_arrangement.value;
 				} else {
 					params.multi_tool_nozzles.clear();
 					params.multi_tool_spacings.clear();
+					params.one_way_arrangement = true;
 				}
 		        // Calculate the actual flow we'll be using for this infill.
 		        params.bridge = is_bridge || Fill::use_bridge_flow(params.pattern);
@@ -631,6 +637,7 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
 			auto *fill_mm = dynamic_cast<FillMultiMaterialMonotonicLines *>(f.get());
 			assert(fill_mm != nullptr);
 			if (fill_mm != nullptr) {
+				fill_mm->one_way_arrangement = surface_fill.params.one_way_arrangement;
 				MultiLayerToolParams multi_layer_tool_params = parse_multi_layer_tool_params(
 					surface_fill.params.multi_tool_nozzles,
 					surface_fill.params.multi_tool_spacings);

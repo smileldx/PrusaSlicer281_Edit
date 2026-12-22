@@ -118,6 +118,10 @@ class FillMultiMaterialMonotonicLines : public FillRectilinear
     // ldx[multi_tool] Polylines grouped by tool index (corresponding to active_tool_params).
     // Populated during fill_surface() so that Layer::make_fills() can emit per-tool ExtrusionEntityCollections.
     std::vector<Polylines> tool_polylines;
+
+    // ldx[one_way_arrangement] When true, arrange fill lines from left to right starting at the rotated global left boundary.
+    // When false, arrange symmetrically outward from the center.
+    bool one_way_arrangement = true;
 };
 
 class FillGrid : public FillRectilinear

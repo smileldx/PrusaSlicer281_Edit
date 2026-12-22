@@ -475,6 +475,8 @@ static std::vector<std::string> s_Preset_print_options {
     "multi_tool_perimeter_nozzles",
     // ldx[multi_tool_spacings] add multi_tool_spacings Preset_print_options
     "multi_tool_spacings",
+    // ldx[one_way_arrangement] add one_way_arrangement Preset_print_options
+    "one_way_arrangement",
     "bridge_angle",
     "solid_infill_below_area", "only_retract_when_crossing_perimeters", "infill_first",
     "ironing", "ironing_type", "ironing_flowrate", "ironing_speed", "ironing_spacing",

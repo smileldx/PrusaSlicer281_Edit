@@ -1525,6 +1525,14 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionString("1"));
 
+    // ldx[one_way_arrangement]
+    def = this->add("one_way_arrangement", coBool);
+    def->label = L("One-way arrangement");
+    def->category = L("Infill");
+    def->tooltip = L("Only effective for Multi-Material Monotonic Lines. When enabled, fill lines are arranged from one side to the other (left to right); when disabled, they are arranged symmetrically from the center outward.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
 
     def = this->add("fill_density", coPercent);
     def->gui_flags = "show_value";

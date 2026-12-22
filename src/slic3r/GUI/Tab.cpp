@@ -1513,6 +1513,8 @@ void TabPrint::build()
         optgroup->append_single_option_line("multi_tool_nozzles", category_path + "multi-tool-nozzles");
         // ldx[multi_tool_spacings]
         optgroup->append_single_option_line("multi_tool_spacings", category_path + "multi-tool-spacings");
+        // ldx[one_way_arrangement]
+        optgroup->append_single_option_line("one_way_arrangement", category_path + "one-way-arrangement");
 
 
         optgroup->append_single_option_line("solid_infill_below_area", category_path + "solid-infill-threshold-area");

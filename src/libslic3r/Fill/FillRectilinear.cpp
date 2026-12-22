@@ -2992,11 +2992,11 @@ static void polylines_from_paths(const std::vector<MonotonicRegionLink> &path, c
     }
 }
 
-// Returns the object's bounding box width along the rotated X axis (falls back to src_bbox if object_bbox is empty).
-static coord_t rotated_object_width_x(const BoundingBox &object_bbox, const BoundingBox &src_bbox, float angle)
+// Returns the object's rotated X bounds {min_x, max_x} (falls back to src_bbox if object_bbox is empty).
+static std::pair<coord_t, coord_t> rotated_object_bounds_x(const BoundingBox &object_bbox, const BoundingBox &src_bbox, float angle)
 {
     if (empty(object_bbox))
-        return src_bbox.size().x();
+        return { src_bbox.min.x(), src_bbox.max.x() };
 
     const Point corners[4] = {
         object_bbox.min,
@@ -3011,6 +3011,13 @@ static coord_t rotated_object_width_x(const BoundingBox &object_bbox, const Boun
         rot_min_x = std::min(rot_min_x, rx);
         rot_max_x = std::max(rot_max_x, rx);
     }
+    return { rot_min_x, rot_max_x };
+}
+
+// Returns the object's bounding box width along the rotated X axis (falls back to src_bbox if object_bbox is empty).
+static coord_t rotated_object_width_x(const BoundingBox &object_bbox, const BoundingBox &src_bbox, float angle)
+{
+    const auto [rot_min_x, rot_max_x] = rotated_object_bounds_x(object_bbox, src_bbox, angle);
     return rot_max_x - rot_min_x;
 }
 
@@ -3477,15 +3484,20 @@ Polylines FillMultiMaterialMonotonicLines::fill_surface(const Surface *surface, 
     };
 
     std::vector<SegmentedIntersectionLine> raw_segs;
-    if (params.geo_spacing_mode == 0) {
-        coord_t cur_x = x0;
+    if (params.geo_spacing_mode == 0 || this->one_way_arrangement) {
+        const coord_t start_x = this->one_way_arrangement
+            ? rotated_object_bounds_x(this->bounding_box, bounding_box_src, rotate_vector.first).first
+            : x0;
+        coord_t cur_x = start_x;
         size_t idx = 0;
         while (cur_x <= x_max) {
-            SegmentedIntersectionLine sil;
-            sil.idx = raw_segs.size();
-            sil.pos = cur_x;
-            sil.tool_idx = idx % num_tools;
-            raw_segs.push_back(sil);
+            if (cur_x >= x0) {
+                SegmentedIntersectionLine sil;
+                sil.idx = raw_segs.size();
+                sil.pos = cur_x;
+                sil.tool_idx = idx % num_tools;
+                raw_segs.push_back(sil);
+            }
             cur_x += tool_spacing(idx);
             ++idx;
         }
