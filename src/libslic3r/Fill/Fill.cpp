@@ -298,7 +298,14 @@ std::vector<SurfaceFill> group_fills(const Layer &layer)
 		        } else {
 					// Internal infill. Calculating infill line spacing independent of the current layer height and 1st layer status,
 					// so that internall infill will be aligned over all layers of the current region.
-		            params.spacing = layerm.region().flow(*layer.object(), frInfill, layer.object()->config().layer_height, false).spacing();
+		            const float region_layer_height = float(layer.object()->config().layer_height.value);
+		            params.spacing = layerm.region().flow(*layer.object(), frInfill, region_layer_height, false).spacing();
+		            // ldx[fill_flow] Derive spacing from volumetric flow, infill speed, and layer height when fill_flow is set.
+		            if (params.fill_flow > 0.f && region_config.infill_speed.value > 0.0 && region_layer_height > 0.f) {
+		                const float calc_spacing = float(double(params.fill_flow) / (region_config.infill_speed.value * region_layer_height));
+		                if (calc_spacing > 0.f)
+		                    params.spacing = calc_spacing;
+		            }
 		            // Anchor a sparse infill to inner perimeters with the following anchor length:
 			        params.anchor_length = float(region_config.infill_anchor);
 					if (region_config.infill_anchor.percent)
@@ -730,8 +737,15 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
                 // fill_flow is in mm³/mm; E = fill_flow / (π*(filament_d/2)²) which GCode generator handles.
                 if (surface_fill.params.fill_flow > 0.f) {
                     double speed = layerm.region().config().infill_speed.value;
-                    if (speed > 0.0)
+                    if (speed > 0.0) {
                         flow_mm3_per_mm = double(surface_fill.params.fill_flow) / speed;
+                        const float layer_h = surface_fill.params.flow.height();
+                        if (layer_h > 0.f) {
+                            const float calc_width = Flow::rounded_rectangle_extrusion_width_from_spacing(float(flow_mm3_per_mm / layer_h), layer_h);
+                            if (calc_width > 0.f)
+                                flow_width = calc_width;
+                        }
+                    }
                 }
                 // Save into layer.
                 ExtrusionEntityCollection *eec        = new ExtrusionEntityCollection();
